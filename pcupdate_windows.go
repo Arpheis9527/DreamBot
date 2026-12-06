@@ -23,7 +23,7 @@ import (
 
 const (
 	pcUpdateManifest = "https://raterbot.site/dreambot/pc-version.json"
-	pcUpdateCode     = 91
+	pcUpdateCode     = 92
 )
 
 type pcManifest struct {
