@@ -603,9 +603,7 @@ function championFilterRows(rows) {
   }
   const master = ((V && V.master) || "").toLowerCase();
   const out = rows.filter((r) => {
-    const w = won(r);
-    if (phase === "winners") return w;
-    // 未达标：都允许准备/打，真正上场顺序由服务端排（绑定主号的优先、绑错的最后）。
+    // 达标后也全部参与：让组内每个号尽量补满 12 场（席位上限由程序处理）。
     return true;
   });
   return { rows: out, excluded: rows.length - out.length, phase };
