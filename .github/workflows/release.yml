@@ -1,0 +1,140 @@
+﻿name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "版本号 code（与 state.go 的 appVersion 对应）"
+        required: false
+        default: "91"
+
+permissions:
+  contents: write
+
+env:
+  VERSION_CODE: ${{ github.event.inputs.version_code || '91' }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build
+        shell: pwsh
+        run: |
+          go build -trimpath -ldflags "-s -w -H windowsgui" -o DreamBot.exe .
+          go build -trimpath -ldflags "-s -w" -o DreamBot-cli.exe .
+          New-Item -ItemType Directory -Force -Path pkg | Out-Null
+          Copy-Item DreamBot.exe pkg/
+          Copy-Item docs/使用说明.txt, docs/教程-Windows.md, docs/更新日志.md pkg/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path pkg/* -DestinationPath DreamBot-Windows.zip -CompressionLevel Optimal
+          Get-FileHash DreamBot.exe -Algorithm SHA256 | ForEach-Object { $_.Hash.ToLower() + "  DreamBot-Windows.exe" } | Set-Content SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            DreamBot-Windows.zip
+            DreamBot.exe
+            SHA256SUMS.txt
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build mac (intel + apple silicon)
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME:-v1.2.0}"
+          for arch in amd64 arm64; do
+            name=$([ "$arch" = "arm64" ] && echo "arm" || echo "intel")
+            CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "DreamBot-mac-$arch.bin" .
+            chmod +x "DreamBot-mac-$arch.bin"
+            tools/build_macos_app.sh "$arch" "$VERSION"
+            # ad-hoc 签名：Intel/Apple 芯片都能正常打开（无开发者证书时用）
+            codesign --force --deep --sign - "pkg/DreamBot-macOS-$name/DreamBot.app"
+            codesign --verify --deep --strict --verbose=2 "pkg/DreamBot-macOS-$name/DreamBot.app" || true
+            codesign --force --sign - "DreamBot-mac-$arch.bin" || true
+            ditto -c -k --sequesterRsrc --keepParent "pkg/DreamBot-macOS-$name" "DreamBot-macOS-$name.zip"
+          done
+          shasum -a 256 DreamBot-mac-amd64.bin DreamBot-mac-arm64.bin DreamBot-macOS-intel.zip DreamBot-macOS-arm.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            DreamBot-mac-amd64.bin
+            DreamBot-mac-arm64.bin
+            DreamBot-macOS-intel.zip
+            DreamBot-macOS-arm.zip
+            SHA256SUMS.txt
+
+  linux-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build server
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o DreamBot-Linux-amd64 .
+          tar -czf DreamBot-Linux-server.tar.gz DreamBot-Linux-amd64
+          sha256sum DreamBot-Linux-server.tar.gz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            DreamBot-Linux-server.tar.gz
+            SHA256SUMS.txt
+
+  release:
+    needs: [windows, macos, linux-server]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: generate update manifests
+        run: |
+          set -euo pipefail
+          base="https://github.com/${{ github.repository }}/releases/latest/download"
+          VERSION="${{ github.ref_name }}"
+          win_sha=$(sha256sum DreamBot.exe | awk '{print $1}')
+          mac_intel_sha=$(sha256sum DreamBot-mac-amd64.bin | awk '{print $1}')
+          mac_arm_sha=$(sha256sum DreamBot-mac-arm64.bin | awk '{print $1}')
+          cat > pc-version.json <<EOF
+          {"versionCode":${VERSION_CODE},"versionName":"${VERSION}","url":"${base}/DreamBot.exe","sha256":"${win_sha}","notes":"DreamBot ${VERSION}"}
+          EOF
+          cat > mac-version.json <<EOF
+          {"versionCode":${VERSION_CODE},"versionName":"${VERSION}","notes":"DreamBot ${VERSION}","intel":{"url":"${base}/DreamBot-mac-amd64.bin","sha256":"${mac_intel_sha}"},"arm":{"url":"${base}/DreamBot-mac-arm64.bin","sha256":"${mac_arm_sha}"}}
+          EOF
+          cat > latest.json <<EOF
+          {"version":"${VERSION}","versionCode":${VERSION_CODE},"windows":{"file":"DreamBot-Windows.zip","sha256":"$(sha256sum DreamBot-Windows.zip | awk '{print $1}')"},"macos":{"intel":"DreamBot-macOS-intel.zip","arm":"DreamBot-macOS-arm.zip"},"linux":{"file":"DreamBot-Linux-server.tar.gz","sha256":"$(sha256sum DreamBot-Linux-server.tar.gz | awk '{print $1}')"}}
+          EOF
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: DreamBot ${{ github.ref_name }}
+          draft: false
+          files: |
+            DreamBot-Windows.zip
+            DreamBot.exe
+            DreamBot-mac-amd64.bin
+            DreamBot-mac-arm64.bin
+            DreamBot-macOS-intel.zip
+            DreamBot-macOS-arm.zip
+            DreamBot-Linux-server.tar.gz
+            pc-version.json
+            mac-version.json
+            latest.json
+            SHA256SUMS.txt
