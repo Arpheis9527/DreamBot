@@ -44,19 +44,19 @@ cd src
 go build -trimpath -ldflags "-s -w -H windowsgui" -o DreamBot.exe .
 ```
 
-合约字节码由 `src/squad_gen.go` 内嵌，重新生成：
+合约字节码由 `squad_gen.go` 内嵌，重新生成：
 
 ```powershell
-python src/tools/gen_squad.py
+python tools/gen_squad.py
 ```
 
 需要 `solc 0.8.28`（路径在脚本开头配置）。
 
 ## 目录
 
-- `src/`：Go 源码（主程序、页面、合约源文件）
-- `src/contracts/Squad.sol`：7702 委托目标合约
-- `src/tools/gen_squad.py`：编译合约并生成 `squad_gen.go`
+- ``：Go 源码（主程序、页面、合约源文件）
+- `contracts/Squad.sol`：7702 委托目标合约
+- `tools/gen_squad.py`：编译合约并生成 `squad_gen.go`
 - `docs/`：使用说明、教程、参考
 
 ## 免责声明与来源
