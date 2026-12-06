@@ -2,6 +2,7 @@
 
 import (
 	"context"
+	"sort"
 	"fmt"
 	"math/big"
 
@@ -267,12 +268,8 @@ func (r *Runner) championParticipants(ctx context.Context, who []common.Address)
 	}
 	out := make([]common.Address, 0, len(who))
 	if info.Phase == "winners" {
-		for _, a := range who {
-			if counts[a] > 0 {
-				out = append(out, a)
-			}
-		}
-		return out, nil
+		// 已达标：按新规则“组内全部账号都上场补满”，不再只放中奖号。
+		return who, nil
 	}
 	for _, a := range who {
 		if counts[a] > 0 && a != masterAddr {
@@ -405,22 +402,25 @@ func (r *Runner) championRoster(ctx context.Context) ([]common.Address, error) {
 		}
 	}
 	if info.Phase == "winners" {
-		// 已达标：只打“指定数量”的绑定主号中奖号（含主号），不再轮换。
-		limit := info.Target
-		if limit <= 0 {
-			limit = 24
+		// 已达标：默认“组内全部账号都上场补满 12 场”，
+		// 顺序按今天已打场次从少到多，让落后的号优先补。
+		// 注：每天只有 24 席 × 12 局 = 288 人次，多于 24 个号时不可能人人 12 场。
+		all := append([]common.Address{}, members...)
+		matches, merr := r.chain.readWordBatch(ctx, Mainnet.Arena, matchesTodaySel, all)
+		if merr == nil && len(matches) == len(all) {
+			sort.SliceStable(all, func(i, j int) bool {
+				mi := uint64(0)
+				mj := uint64(0)
+				if matches[i] != nil {
+					mi = matches[i].Uint64()
+				}
+				if matches[j] != nil {
+					mj = matches[j].Uint64()
+				}
+				return mi < mj
+			})
 		}
-		if limit > len(boundWinners) {
-			limit = len(boundWinners)
-		}
-		out := append([]common.Address{}, boundWinners[:limit]...)
-		if len(out) < 24 {
-			out = append(out, loose...)
-		}
-		if len(out) > 24 {
-			out = out[:24]
-		}
-		return out, nil
+		return all, nil
 	}
 	// 未达标：绑定主号的未中奖号优先打；绑错号最后打。
 	out := append([]common.Address{}, boundOthers...)
