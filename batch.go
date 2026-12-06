@@ -324,25 +324,8 @@ func (b *Batch) loop(ctx context.Context, p Plan) {
 			return
 		}
 		if len(eligible) == 0 || (together && len(eligible) < remaining) {
-			// 剩下的人不足 24，且没有任何一局已经坐着人在等补位：
-			// 再等也开不了新局，直接结束并说明是席位限制，避免干等 20 分钟。
-			if !together && len(eligible) > 0 && len(eligible) < 24 && len(eligible) == remaining {
-				seated := false
-				for _, a := range who {
-					if v := current.Players[a]; v.Seated {
-						seated = true
-						break
-					}
-				}
-				if !seated {
-					b.set(func(pr *Progress) {
-						pr.Skipped = remaining
-						pr.Reason = fmt.Sprintf("剩余 %d 个号不足 24 人，无法开新局；今天最多 24 席×12 局，部分号打不满", remaining)
-					})
-					b.st.Logf("warn", "%s", b.st.Snapshot().Batch.Reason)
-					return
-				}
-			}
+			// 剩下不足 24 人时照样把人送进场坐着（占住剩余座位），
+			// 等散户/其它玩家把人凑满 24 就开局；超过 20 分钟没人补位才结束。
 			if p.Rounds == 1 && !together {
 				b.set(func(pr *Progress) {
 					pr.Round = 1
