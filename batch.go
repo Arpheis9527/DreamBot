@@ -382,6 +382,32 @@ func (b *Batch) loop(ctx context.Context, p Plan) {
 		} else {
 			preview, err = b.preparePlay(ctx, sq, eligible, current.Block, together)
 		if err != nil {
+			// 人数不足 24 时，模拟失败多半是“已在局内等散户补位/本局未结算”，
+			// 不能当致命错误退出；耐心等下一局/等结算后重试。
+			if len(eligible) < 24 {
+				if waitSince.IsZero() {
+					waitSince = time.Now()
+				}
+				b.set(func(pr *Progress) {
+					pr.Reason = fmt.Sprintf("只剩 %d 个号可尝试（可能在局内等散户补位），等待下一局重试", len(eligible))
+				})
+				b.st.Logf("warn", "只剩 %d 个号可尝试，未通过模拟（可能在局内等散户补位），继续等待：%v", len(eligible), err)
+				if time.Since(waitSince) >= 20*time.Minute {
+					b.set(func(pr *Progress) {
+						pr.Reason = "等待散户补位超过 20 分钟，本次结束：" + err.Error()
+					})
+					b.st.Logf("warn", "%s", b.st.Snapshot().Batch.Reason)
+					return
+				}
+				next, werr := b.awaitArenaChange(ctx, sq, arena, who, current, time.Until(waitSince.Add(20*time.Minute)), !*fastPlay)
+				if werr != nil {
+					b.st.Logf("warn", "等待下一局失败：%v", werr)
+					time.Sleep(10 * time.Second)
+				} else {
+					current = next
+				}
+				continue
+			}
 			simFails++
 			b.set(func(pr *Progress) {
 				pr.Reason = fmt.Sprintf("第 %d 次模拟未通过，自动重试中：%v", simFails, err)
