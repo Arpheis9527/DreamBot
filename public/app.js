@@ -2651,8 +2651,45 @@ if (btnAutoDeploy) {
   });
 }
 
-if (lockBtn) lockBtn.addEventListener("click", doUnlock);
+async function doAllGroupsFromLock() {
+  const btn = $("lockAllGroups");
+  const pwEl = $("lockPw");
+  if (!pwEl) return;
+  const password = pwEl.value;
+  if (!password) { if (lockErr) lockErr.textContent = "请输入密码"; if (lockPw) lockPw.focus(); return; }
+  if (btn) btn.disabled = true;
+  if (lockErr) lockErr.textContent = "正在解锁并启动全组…";
+  try {
+    await api("/api/unlock", { password });
+    const g = await api("/api/allgroups");
+    const groups = (g.groups || []).filter((x) => x);
+    if (!groups.length) throw new Error("没有账号组");
+    await api("/api/allgroups/start", { groups, password, rounds: 12 });
+    pwEl.value = "";
+    allSelected = true;
+    picked.clear();
+    forceAllOnce = true;
+    V = await api("/api/state");
+    setLockMode(false);
+    render();
+    const box = $("allGroupsBox");
+    if (box) {
+      box.hidden = false;
+      agListed = false;
+      await allGroupsRefresh(true);
+      allGroupsPoll();
+    }
+    setQuick("全组已开始…");
+  } catch (err) {
+    if (lockErr) lockErr.textContent = "全组启动失败：" + (err.message || err);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+if ($("lockAllGroups")) $("lockAllGroups").addEventListener("click", doAllGroupsFromLock);
 if (lockPw) lockPw.addEventListener("keydown", (e) => { if (e.key === "Enter") doUnlock(); });
+if (lockBtn) lockBtn.addEventListener("click", doUnlock);
 
 async function tick() {
   if (selectionDrag || tickInFlight) return;
