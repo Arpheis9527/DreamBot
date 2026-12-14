@@ -31,6 +31,7 @@ type Settings struct {
 	ChampionDone   bool     `json:"championDone,omitempty"`
 	ChampionKeepAlive int   `json:"championKeepAlive,omitempty"`
 	SkipSimulation    bool  `json:"skipSimulation,omitempty"`
+	Paused            bool  `json:"paused,omitempty"` // 只监控、不参赛；一键全组/每日任务会跳过
 	Rotated        []string `json:"rotated,omitempty"`
 }
 
