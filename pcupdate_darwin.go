@@ -1,4 +1,4 @@
-﻿//go:build darwin
+//go:build darwin
 
 package main
 
@@ -22,7 +22,7 @@ import (
 
 const (
 	macUpdateManifest = "https://raterbot.site/dreambot/mac-version.json"
-	macUpdateCode     = 96
+	macUpdateCode = 205
 )
 
 type macAsset struct {
@@ -34,6 +34,7 @@ type macManifest struct {
 	VersionCode int      `json:"versionCode"`
 	VersionName string   `json:"versionName"`
 	Notes       string   `json:"notes"`
+	Changes     []updateChange `json:"changes"`
 	Intel       macAsset `json:"intel"`
 	Arm         macAsset `json:"arm"`
 }
@@ -132,29 +133,71 @@ func fetchMacManifest() (*macManifest, error) {
 
 func downloadMac(url, want, dst string) error {
 	c := &http.Client{Timeout: 40 * time.Minute}
+	var total int64
+	if req, err := http.NewRequest(http.MethodHead, url, nil); err == nil {
+		if resp, err := c.Do(req); err == nil {
+			total = resp.ContentLength
+			resp.Body.Close()
+		}
+	}
+	updateProgressBegin("下载更新", total)
+	var finalErr error
+	defer func() { updateProgressEnd(finalErr) }()
+
+	// 支持 Range 且文件够大就走 8 路并发，速度明显快于单连接
+	if size, ranges := probeDownload(c, url); size > 4<<20 && ranges {
+		if perr := parallelDownload(c, url, dst, size, 8); perr == nil {
+			updateProgressStage("校验文件")
+			b, rerr := os.ReadFile(dst)
+			if rerr != nil {
+				finalErr = rerr
+				return rerr
+			}
+			sum := sha256.Sum256(b)
+			got := hex.EncodeToString(sum[:])
+			if !strings.EqualFold(got, want) {
+				finalErr = fmt.Errorf("sha256 不一致：got %s want %s", got, want)
+				return finalErr
+			}
+			return nil
+		}
+		_ = os.Remove(dst)
+		updateProgressBegin("下载更新（单连接）", total)
+	}
+
 	resp, err := c.Get(url)
 	if err != nil {
+		finalErr = err
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
+		finalErr = fmt.Errorf("HTTP %d", resp.StatusCode)
+		return finalErr
+	}
+	if total <= 0 && resp.ContentLength > 0 {
+		updateProgressSetTotal(resp.ContentLength)
 	}
 	f, err := os.Create(dst)
 	if err != nil {
+		finalErr = err
 		return err
 	}
 	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(f, h), resp.Body); err != nil {
+	if _, err := io.Copy(io.MultiWriter(f, h), progressReader{r: resp.Body}); err != nil {
 		f.Close()
+		finalErr = err
 		return err
 	}
 	if err := f.Close(); err != nil {
+		finalErr = err
 		return err
 	}
+	updateProgressStage("校验文件")
 	got := hex.EncodeToString(h.Sum(nil))
-	if !strings.EqualFold(got, want) {
-		return fmt.Errorf("sha256 不一致：got %s want %s", got, want)
+	if want != "" && !strings.EqualFold(got, want) {
+		finalErr = fmt.Errorf("sha256 不一致：got %s want %s", got, want)
+		return finalErr
 	}
 	return nil
 }
@@ -254,6 +297,7 @@ func checkPCUpdate(ctx context.Context) (*UpdateInfo, error) {
 		Current:     appVersion,
 		Latest:      m.VersionName,
 		Notes:       m.Notes,
+		Changes:     m.Changes,
 		DownloadURL: asset.URL,
 		CanApply:    true,
 	}
