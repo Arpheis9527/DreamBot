@@ -1,4 +1,4 @@
-﻿//go:build windows
+//go:build windows
 
 package main
 
@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -23,7 +22,7 @@ import (
 
 const (
 	pcUpdateManifest = "https://raterbot.site/dreambot/pc-version.json"
-	pcUpdateCode     = 96
+	pcUpdateCode = 205
 )
 
 type pcManifest struct {
@@ -32,6 +31,7 @@ type pcManifest struct {
 	URL         string `json:"url"`
 	SHA256      string `json:"sha256"`
 	Notes       string `json:"notes"`
+	Changes     []updateChange `json:"changes"`
 }
 
 var (
@@ -50,7 +50,8 @@ func msgBox(title, text string, flags uintptr) int {
 	return int(r)
 }
 
-// maybeCheckPCUpdate 启动后检查 PC 版更新；有新版弹窗确认，下载校验后重启安装。
+// maybeCheckPCUpdate 启动后静默检查：有新版只在页面提示，
+// 更新入口在「版本与更新」里，那里能看到公告和带进度的下载条。
 func maybeCheckPCUpdate() {
 	if os.Getenv("DREAMBOT_NO_UPDATE") == "1" {
 		return
@@ -60,28 +61,9 @@ func maybeCheckPCUpdate() {
 	if err != nil || m.VersionCode <= pcUpdateCode || m.URL == "" {
 		return
 	}
-	msg := fmt.Sprintf("发现新版本 %s（当前 %s）\n\nWindows 桌面版更新 · %s/%s\n\n%s\n\n是否下载并安装？\n安装时程序会自动退出并完成更新。",
-		m.VersionName, appVersion, runtime.GOOS, runtime.GOARCH, m.Notes)
-	if msgBox("DreamBot 更新", msg, MB_YESNO|MB_ICONINFO) != IDYES {
-		return
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		msgBox("更新失败", "找不到当前程序路径："+err.Error(), MB_ICONWARN)
-		return
-	}
-	tmp := updateTempPath(m.VersionName)
-	if err := downloadAndVerify(m.URL, m.SHA256, tmp); err != nil {
-		msgBox("更新失败", "下载或校验失败：\n"+err.Error(), MB_ICONWARN)
-		_ = os.Remove(tmp)
-		return
-	}
-	if err := startPCUpdate(tmp, exe); err != nil {
-		msgBox("更新失败", "无法启动安装进程：\n"+err.Error(), MB_ICONWARN)
-		return
-	}
-	msgBox("DreamBot 更新", "新版本已下载，点击确定后程序将退出并自动安装重启。", MB_ICONINFO)
-	os.Exit(0)
+	updateState.mu.Lock()
+	updateState.v.Stage = "发现新版本 " + m.VersionName + "，可在页面点「下载更新」"
+	updateState.mu.Unlock()
 }
 
 func trimV(s string) string {
@@ -156,117 +138,91 @@ func updateTempPath(version string) string {
 
 func downloadAndVerify(url, want, dst string) error {
 	c := &http.Client{Timeout: 10 * time.Minute}
-	// 先探测大小和是否支持 Range；支持就 8 路并发下载，单连接慢时能明显加速
 	size, ranges := probeDownload(c, url)
+	updateProgressBegin("下载更新", size)
+	var finalErr error
+	defer func() { updateProgressEnd(finalErr) }()
 	if size > 4<<20 && ranges {
 		if err := parallelDownload(c, url, dst, size, 8); err == nil {
-			return verifyDownloaded(dst, want)
+			updateProgressStage("校验文件")
+			finalErr = verifyDownloaded(dst, want)
+			return finalErr
 		}
-		// 并发失败就退回单连接
 		_ = os.Remove(dst)
+		updateProgressBegin("下载更新（单连接）", size)
 	}
 	resp, err := c.Get(url)
 	if err != nil {
+		finalErr = err
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
+		finalErr = fmt.Errorf("HTTP %d", resp.StatusCode)
+		return finalErr
+	}
+	if size <= 0 && resp.ContentLength > 0 {
+		updateProgressSetTotal(resp.ContentLength)
 	}
 	f, err := os.Create(dst)
 	if err != nil {
+		finalErr = err
 		return err
 	}
 	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(f, h), resp.Body); err != nil {
+	if _, err := io.Copy(io.MultiWriter(f, h), progressReader{r: resp.Body}); err != nil {
 		f.Close()
+		finalErr = err
 		return err
 	}
 	if err := f.Close(); err != nil {
+		finalErr = err
 		return err
 	}
+	updateProgressStage("校验文件")
 	got := hex.EncodeToString(h.Sum(nil))
 	if want != "" && !equalFold(got, want) {
-		return fmt.Errorf("sha256 不一致：got %s want %s", got, want)
+		finalErr = fmt.Errorf("sha256 不一致：got %s want %s", got, want)
+		return finalErr
 	}
 	return nil
 }
-
-func probeDownload(c *http.Client, url string) (int64, bool) {
-	req, err := http.NewRequest(http.MethodHead, url, nil)
+// checkPCUpdate 读版本清单，和当前 versionCode 比。
+func checkPCUpdate(ctx context.Context) (*UpdateInfo, error) {
+	m, err := fetchPCManiifest()
 	if err != nil {
-		return 0, false
+		return nil, err
 	}
-	resp, err := c.Do(req)
-	if err != nil {
-		return 0, false
+	info := &UpdateInfo{
+		Current:     appVersion,
+		Latest:      m.VersionName,
+		Notes:       m.Notes,
+		Changes:     m.Changes,
+		DownloadURL: m.URL,
+		CanApply:    true,
 	}
-	defer resp.Body.Close()
-	ranges := strings.Contains(strings.ToLower(resp.Header.Get("Accept-Ranges")), "bytes")
-	return resp.ContentLength, ranges
+	info.Available = m.VersionCode > pcUpdateCode
+	if !info.Available {
+		info.Latest = appVersion
+	}
+	return info, nil
 }
 
-func parallelDownload(c *http.Client, url, dst string, size int64, workers int) error {
-	f, err := os.OpenFile(dst, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o644)
+// applyPCUpdate 下载并校验新 exe，交给替换脚本后由调用方退出进程。
+func applyPCUpdate(ctx context.Context) error {
+	m, err := fetchPCManiifest()
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	if err := f.Truncate(size); err != nil {
+	exe, err := os.Executable()
+	if err != nil {
 		return err
 	}
-	chunk := (size + int64(workers) - 1) / int64(workers)
-	errCh := make(chan error, workers)
-	for i := 0; i < workers; i++ {
-		start := int64(i) * chunk
-		end := start + chunk - 1
-		if end >= size {
-			end = size - 1
-		}
-		if start > end {
-			continue
-		}
-		go func(start, end int64) {
-			var lastErr error
-			for attempt := 0; attempt < 3; attempt++ {
-				req, err := http.NewRequest(http.MethodGet, url, nil)
-				if err != nil {
-					lastErr = err
-					continue
-				}
-				req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
-				resp, err := c.Do(req)
-				if err != nil {
-					lastErr = err
-					continue
-				}
-				if resp.StatusCode != http.StatusPartialContent {
-					resp.Body.Close()
-					lastErr = fmt.Errorf("HTTP %d", resp.StatusCode)
-					continue
-				}
-				body, err := io.ReadAll(resp.Body)
-				resp.Body.Close()
-				if err != nil {
-					lastErr = err
-					continue
-				}
-				if _, err := f.WriteAt(body, start); err != nil {
-					lastErr = err
-					continue
-				}
-				errCh <- nil
-				return
-			}
-			errCh <- lastErr
-		}(start, end)
+	tmp := updateTempPath(m.VersionName)
+	if err := downloadAndVerify(m.URL, m.SHA256, tmp); err != nil {
+		return err
 	}
-	for i := 0; i < workers; i++ {
-		if err := <-errCh; err != nil {
-			return err
-		}
-	}
-	return f.Sync()
+	return startPCUpdate(tmp, exe)
 }
 
 func verifyDownloaded(dst, want string) error {
@@ -306,8 +262,45 @@ func equalFold(a, b string) bool {
 }
 
 // startPCUpdate 写一个等待退出→替换→重启的批处理，并脱离当前进程启动。
+// updateScriptPath 挑一个真正可写的目录放替换脚本。
+// 之前固定用 os.TempDir()，有些机器 TEMP 目录被安全软件拦住，
+// 会出现 "open ...dreambot-update-xxx.cmd: Access is denied"。
+func updateScriptPath(name string) (string, error) {
+	candidates := make([]string, 0, 3)
+	if dir := os.Getenv("LOCALAPPDATA"); dir != "" {
+		candidates = append(candidates, filepath.Join(dir, "DreamBot"))
+	}
+	if exe, err := os.Executable(); err == nil {
+		candidates = append(candidates, filepath.Dir(exe))
+	}
+	candidates = append(candidates, os.TempDir())
+	var lastErr error
+	for _, dir := range candidates {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			lastErr = err
+			continue
+		}
+		p := filepath.Join(dir, name)
+		f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		f.Close()
+		_ = os.Remove(p)
+		return p, nil
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("没有可写目录")
+	}
+	return "", lastErr
+}
+
 func startPCUpdate(newExe, target string) error {
-	script := filepath.Join(filepath.Dir(newExe), fmt.Sprintf("dreambot-update-%d-%d.cmd", os.Getpid(), time.Now().UnixNano()))
+	script, err := updateScriptPath(fmt.Sprintf("dreambot-update-%d.cmd", os.Getpid()))
+	if err != nil {
+		return fmt.Errorf("找不到可写目录放更新脚本：%w", err)
+	}
 	body := "@echo off\r\n" +
 		"setlocal\r\n" +
 		":wait\r\n" +
@@ -326,41 +319,4 @@ func startPCUpdate(newExe, target string) error {
 	cmd := exec.Command("cmd.exe", "/c", script, strconv.Itoa(os.Getpid()), newExe, target)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x00000008 | 0x00000200}
 	return cmd.Start()
-}
-
-// checkPCUpdate 查询 PC 版最新版本（供界面“检查更新”按钮用）。
-func checkPCUpdate(ctx context.Context) (*UpdateInfo, error) {
-	m, err := fetchPCManiifest()
-	if err != nil {
-		return nil, err
-	}
-	info := &UpdateInfo{
-		Current:     appVersion,
-		Latest:      m.VersionName,
-		Notes:       m.Notes,
-		DownloadURL: m.URL,
-		CanApply:    true,
-	}
-	info.Available = m.VersionCode > pcUpdateCode
-	if !info.Available {
-		info.Latest = appVersion
-	}
-	return info, nil
-}
-
-// applyPCUpdate 下载并校验新 exe，交给替换脚本后由调用方退出进程。
-func applyPCUpdate(ctx context.Context) error {
-	m, err := fetchPCManiifest()
-	if err != nil {
-		return err
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	tmp := updateTempPath(m.VersionName)
-	if err := downloadAndVerify(m.URL, m.SHA256, tmp); err != nil {
-		return err
-	}
-	return startPCUpdate(tmp, exe)
 }
