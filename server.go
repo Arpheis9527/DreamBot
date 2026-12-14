@@ -1623,13 +1623,24 @@ func (s *Server) handleBindingsCheck(w http.ResponseWriter, r *http.Request) {
 		}
 		wrong = append(wrong, m)
 	}
+	masterBound := true
+	masterBoundTo := ""
+	if mb, merr := s.chain.arenaMasterOfBatch(ctx, []common.Address{master.Address}); merr == nil {
+		if mb[master.Address] == (common.Address{}) {
+			masterBound = false
+		} else {
+			masterBoundTo = mb[master.Address].Hex()
+		}
+	}
 	s.writeJSON(w, 200, map[string]any{
-		"ok":           len(unbound) == 0 && len(wrong) == 0,
-		"expected":     master.Address.Hex(),
-		"checked":      len(addrs),
-		"unbound":      unbound,
-		"mismatches":   wrong,
-		"wrongWinners": wrongWinners,
+		"ok":            len(unbound) == 0 && len(wrong) == 0,
+		"expected":      master.Address.Hex(),
+		"checked":       len(addrs),
+		"unbound":       unbound,
+		"mismatches":    wrong,
+		"wrongWinners":  wrongWinners,
+		"masterBound":   masterBound,
+		"masterBoundTo": masterBoundTo,
 	})
 }
 
