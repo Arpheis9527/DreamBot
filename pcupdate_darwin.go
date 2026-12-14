@@ -22,7 +22,7 @@ import (
 
 const (
 	macUpdateManifest = "https://raterbot.site/dreambot/mac-version.json"
-	macUpdateCode = 208
+	macUpdateCode = 209
 )
 
 type macAsset struct {

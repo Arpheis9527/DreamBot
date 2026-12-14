@@ -42,7 +42,8 @@ func (r *Runner) SendToken(ctx context.Context, to common.Address, amount *big.I
 	data := append([]byte{}, erc20TransferSelector...)
 	data = append(data, common.LeftPadBytes(to.Bytes(), 32)...)
 	data = append(data, common.LeftPadBytes(amount.Bytes(), 32)...)
-	rec, err := r.chain.SendCall(ctx, master, cfg.Token, data, 80_000)
+		// 目标主号可能带 EIP-7702 委托代码，代币转账回调会多烧 gas；80k 会被回滚，给足 250k
+	rec, err := r.chain.SendCall(ctx, master, cfg.Token, data, 250_000)
 	if err != nil {
 		return err
 	}

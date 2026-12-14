@@ -16,6 +16,12 @@ import (
 
 var stdinReader = bufio.NewReader(os.Stdin)
 
+// addMasterIndex 单助记词模式：-master-index 指定哪个派生号当主号（-1 表示按默认第一个）
+var addMasterIndex = -1
+
+// addGroupName 单助记词模式：-group 指定导入到哪个新账号组（空表示当前组）
+var addGroupName = ""
+
 func askPassword(isNew bool) (string, error) {
 	if isNew {
 		fmt.Print("  给密钥文件设一个密码（至少 8 位）: ")
@@ -168,6 +174,18 @@ func terminalImportCommands(keyfile string) map[string]string {
 }
 
 func runDerive(keyfile string) error {
+	// 单助记词模式：-group 指定新建一个账号组，装到 data\<组名>\keys.json
+	if g := strings.TrimSpace(addGroupName); g != "" {
+		if strings.ContainsAny(g, `/\:*?"<>|`) || g == "." || g == ".." {
+			return fmt.Errorf("组名不能包含特殊字符")
+		}
+		dir := filepath.Join(dataRoot(), g)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return fmt.Errorf("创建组目录失败：%w", err)
+		}
+		keyfile = filepath.Join(dir, "keys.json")
+		fmt.Printf("  新建账号组：%s\n", g)
+	}
 	ks := NewKeystore(keyfile, 0)
 	if err := ks.Load(); err != nil {
 		return err
@@ -195,7 +213,10 @@ func runDerive(keyfile string) error {
 	}
 
 	firstIsMaster := false
-	if !hasMaster(ks) {
+	if hasMaster(ks) && addMasterIndex >= 0 {
+		return fmt.Errorf("已经导入过主号；要改主号请用界面里的「设为主号」")
+	}
+	if !hasMaster(ks) && addMasterIndex < 0 {
 		fmt.Printf("  第 %d 号同时当主号吗？（它出钱发指令，也一起上影帝评选）(y/n) [y]: ", start)
 		yn, _ := stdinReader.ReadString('\n')
 		firstIsMaster = !strings.HasPrefix(strings.ToLower(strings.TrimSpace(yn)), "n")
@@ -224,6 +245,23 @@ func runDerive(keyfile string) error {
 	n, err := ks.AddDerived(pw, mnemonic, start, count, "队员", firstIsMaster)
 	if err != nil {
 		return err
+	}
+	if addMasterIndex >= 0 {
+		if addMasterIndex < start || addMasterIndex >= start+count {
+			fmt.Printf("  ⚠ -master-index %d 不在派生范围 %d~%d 内，没有改主号\n", addMasterIndex, start, start+count-1)
+			fmt.Printf("\n  导入 %d 个 → %s\n", n, keyfile)
+			return nil
+		}
+		key, addr, derr := derive(strings.Join(strings.Fields(mnemonic), " "),
+			fmt.Sprintf("m/44'/60'/0'/0/%d", addMasterIndex))
+		wipeKey(key)
+		if derr != nil {
+			return derr
+		}
+		if err := ks.SetMaster(pw, addr); err != nil {
+			return fmt.Errorf("设主号失败：%w", err)
+		}
+		fmt.Printf("  ✓ 已把第 %d 号 %s 设为主号\n", addMasterIndex, addr.Hex())
 	}
 	fmt.Printf("\n  导入 %d 个 → %s\n", n, keyfile)
 	return nil

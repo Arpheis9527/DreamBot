@@ -22,6 +22,12 @@ var delegationRPCs = []string{
 	"https://polygon.drpc.org",
 	"https://1rpc.io/matic",
 	"https://rpc.ankr.com/polygon",
+	"https://polygon-rpc.com",
+	"https://polygon.llamarpc.com",
+	"https://polygon-mainnet.public.blastapi.io",
+	"https://polygon.blockpi.network/v1/rpc/public",
+	"https://polygon.meowrpc.com",
+	"https://polygon-mainnet.rpcfast.com",
 }
 
 func verifyDelegationTarget(ctx context.Context, endpoints []string, chainID int64, cfg *Config, target, master common.Address) error {

@@ -16,6 +16,7 @@ type UpdateInfo struct {
 	Latest      string `json:"latest"`
 	Available   bool   `json:"available"`
 	Notes       string `json:"notes,omitempty"`
+	Changes     []updateChange `json:"changes,omitempty"`
 	DownloadURL string `json:"downloadUrl,omitempty"`
 	CanApply    bool   `json:"canApply"`
 	Error       string `json:"error,omitempty"`

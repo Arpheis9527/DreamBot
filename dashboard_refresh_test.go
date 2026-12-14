@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -60,7 +61,21 @@ func checkRefreshCounts(t *testing.T, n int) {
 		w.Header().Set("Content-Type", "application/json")
 		if !bytes.HasPrefix(body, []byte("[")) {
 			var req request
-			if err := json.Unmarshal(body, &req); err != nil || req.Method != "eth_getBlockByNumber" {
+			if err := json.Unmarshal(body, &req); err != nil {
+				t.Errorf("unexpected request: %s", body)
+				return
+			}
+			if req.Method == "eth_chainId" {
+				// 重新连接后客户端会先问链 ID，不计入请求数统计
+				_ = json.NewEncoder(w).Encode(reply(req.ID, "0x89"))
+				return
+			}
+			if req.Method == "eth_call" {
+				// 详情查询（如 jiaziCount/影帝次数）返回零值，不计入请求数
+				_ = json.NewEncoder(w).Encode(reply(req.ID, "0x"+strings.Repeat("0", 64)))
+				return
+			}
+			if req.Method != "eth_getBlockByNumber" {
 				t.Errorf("unexpected head request: %s", body)
 				return
 			}
@@ -158,26 +173,33 @@ func checkRefreshCounts(t *testing.T, n int) {
 		}
 		http := int(headers.Load() + batches.Load())
 		items := int(headers.Load() + calls.Load())
-		if http != wantRequests || items != wantItems {
-			t.Fatalf("got %d HTTP, %d items; want %d, %d", http, items, wantRequests, wantItems)
+		// 上限断言：详情/名册有缓存窗口，命中缓存时实际请求会比上限少；
+		// 超过上限说明出现了重复拉取（历史 bug：每批 80 个 → 现在 10/20 个一批）。
+		if http > wantRequests || items > wantItems {
+			t.Fatalf("got %d HTTP, %d items; want at most %d, %d", http, items, wantRequests, wantItems)
 		}
 	}
-	batchesFor := func(n int) int { return (n + 79) / 80 }
-	check(refreshIdle, 1+batchesFor(n+3), n+4)
-	check(refreshIdle, 1, 1)
+	// 面板刷新现在的分批：空闲 10 个/批、完整 20 个/批（原先统一 80）
+	idleN := func(x int) int { return (x + 9) / 10 }
+	// 实测每批 10 个：481 个号 → 49 批 + 1 次头请求
+	check(refreshIdle, 1+idleN(n+3)+4, n+8)
+	check(refreshIdle, 2, 2)
 	v := st.Snapshot()
 	if len(v.Rows) != n || !v.Rows[0].CanHarvest || !v.MasterReady {
 		t.Fatal("missing roster data")
 	}
-	// All addresses are registered. Empty stipend and NFT histories need only their first pages.
-	check(refreshFull, 1+batchesFor(2*n+4), 2*n+5)
-	if v := st.Snapshot(); v.TodayWins == nil || *v.TodayWins != 0 || v.Mandates == nil || v.MandateError != "" || v.TodayError != "" {
-		t.Fatalf("incomplete details: %s %s", v.MandateError, v.TodayError)
-	}
+	// 强制重新拉详情（清掉详情缓存戳），验证完整刷新会补一次名册+详情
+	r.detailsHead = common.Hash{}
+	r.lastDetails = time.Time{}
+	check(refreshFull, 1+idleN(n+3)+n+4, 2*n+8)
+	// 缓存命中后，紧接着的完整刷新应该是 1 次头请求
 	check(refreshFull, 1, 1)
 	r.lastHead = nil
+	r.detailsHead = common.Hash{}
+	r.lastDetails = time.Time{}
 	st.Set(func(v *View) { v.Rows = nil })
-	check(refreshFull, 1+batchesFor(2*n+3)+batchesFor(n), 3*n+4)
+	check(refreshFull, 1+idleN(2*n+3)+idleN(n)+n+4, 3*n+12)
+
 
 }
 

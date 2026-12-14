@@ -22,6 +22,7 @@ import (
 var noOpen bool
 
 func main() {
+	setupStartupLog("DreamBot")
 	log.SetFlags(log.Ltime)
 	initConsoleUTF8()
 
@@ -40,6 +41,8 @@ func main() {
 	dailyAt := flag.String("daily-at", "01:00", "服务器模式：每天几点自动开跑（UTC+8）")
 	dailyOn := flag.Bool("daily", true, "服务器模式：启用每日定时任务")
 	addKind := flag.String("add", "", "在终端里导号：master / member / derive（一条助记词派生一批）")
+	masterIndex := flag.Int("master-index", -1, "单助记词模式：用第几号派生号当主号（不填=第一个）")
+	groupName := flag.String("group", "", "单助记词模式：导入到这个新账号组（不存在就新建）")
 	rpcOnly := flag.Bool("rpc-only", false, "只用 -rpc 指定的节点（本地 fork/测试链用，绝不回退主网）")
 	verifyPassword := flag.Bool("verify-password", false, "只校验密钥文件密码，不开界面（排查用）")
 	fixPending := flag.Bool("fix-pending", false, "撤回卡住的交易并重新部署（终端里输入密钥库密码）")
@@ -117,6 +120,8 @@ func main() {
 		os.Exit(serverCheck(*keyfile, *passwordFile, *dailyAt))
 	}
 
+	addMasterIndex = *masterIndex
+	addGroupName = *groupName
 	if *addKind != "" {
 		if err := runAdd(*addKind, *keyfile); err != nil {
 			log.Fatalf("  %v", err)

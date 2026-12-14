@@ -2149,3 +2149,48 @@ header .bar button.chip { margin: 0; }
 #btnFundGas,
 button[data-pick="mint"],
 button[data-pick="held"] { display: none !important; }
+
+/* 更新公告 + 下载进度 */
+dialog .upd { min-width: 380px; }
+.upd-changes { max-height: 40vh; overflow: auto; margin: 10px 0; }
+.upd-changes .upd-kind { font-weight: 600; margin: 8px 0 4px; color: var(--accent, #4ea1ff); }
+.upd-changes ul { margin: 0 0 6px 18px; padding: 0; }
+.upd-changes li { line-height: 1.5; }
+#updProgress progress { width: 100%; height: 10px; }
+#updText { margin-top: 6px; font-size: 12px; }
+button.dotmaster:hover:not(:disabled) { border-color: var(--accent, #4ea1ff); box-shadow: 0 0 0 3px rgba(78, 161, 255, 0.15); }
+button.dotmaster.on { background: var(--accent, #4ea1ff); border-color: var(--accent, #4ea1ff); cursor: default; }
+button.dotmaster:disabled { opacity: 0.85; }/* 账号旁边的小圆点：点一下把这个号设为主号 */
+.account-name .dotmaster {
+  flex: 0 0 auto; display: inline-block;
+  width: 12px; height: 12px; margin: 0 6px 0 2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line, #666);
+  background: transparent; cursor: pointer;
+  transition: all 0.15s; vertical-align: middle;
+}
+.account-name .dotmaster:hover { border-color: var(--accent, #4ea1ff); box-shadow: 0 0 0 3px rgba(78, 161, 255, 0.15); }
+.account-name .dotmaster.on { background: var(--accent, #4ea1ff); border-color: var(--accent, #4ea1ff); cursor: default; box-shadow: none; }
+/* 用一条助记词新建账号组：三列等宽，输入框对齐 */
+#secNewGroup .row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+#secNewGroup .fld { min-width: 0; }
+#secNewGroup .fld input,
+#secNewGroup > input,
+#secNewGroup > textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+#secNewGroup .fld .dim {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+@media (max-width: 780px) {
+  #secNewGroup .row { grid-template-columns: 1fr; }
+}

@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"context"
@@ -501,6 +501,51 @@ func (k *Keystore) AddDerived(
 	return added, nil
 }
 
+// SetMaster 把指定地址设为唯一主号（原来的主号降为队员）。
+// 单助记词模式下用来「指定某个派生号当主号」；需要密码重新加密保存。
+func (k *Keystore) SetMaster(password string, addr common.Address) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	release, err := lockVault(k.path)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := k.reloadLocked(); err != nil {
+		return err
+	}
+	if k.vault == nil {
+		return fmt.Errorf("还没有导入账号")
+	}
+	plain, err := decrypt(k.vault, password)
+	if err != nil {
+		return err
+	}
+	var sec vaultSecret
+	err = json.Unmarshal(plain, &sec)
+	wipe(plain)
+	if err != nil {
+		return err
+	}
+	found := false
+	for i := range sec.Seats {
+		key, a, rerr := sec.Seats[i].resolve()
+		wipeKey(key)
+		if rerr != nil {
+			continue
+		}
+		if a == addr {
+			sec.Seats[i].Kind = "master"
+			found = true
+		} else if sec.Seats[i].Kind == "master" {
+			sec.Seats[i].Kind = "member"
+		}
+	}
+	if !found {
+		return fmt.Errorf("密钥库里没有地址 %s", addr.Hex())
+	}
+	return k.persistAndRefresh(&sec, password)
+}
 func parseSecret(in, path string) (*secretSeat, error) {
 	in = strings.TrimSpace(in)
 	if in == "" {

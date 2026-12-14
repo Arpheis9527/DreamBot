@@ -80,6 +80,11 @@ func (s *Squad) HarvestJiaziPages(ctx context.Context, master *Seat, who []commo
 	}
 	return nil
 }
+// 一个号一天的入场额度：每场从余额里划 100，一天最多 12 场。
+// 合约里 prepareAll 也是按这个数授权，检测时口径必须一致，
+// 否则额度只剩一点点时会被判定"准备完成"，打到一半就进不去了。
+var arenaDailyAllowanceWei = new(big.Int).Mul(entryFeeWei, big.NewInt(MaxMatchesPerDay))
+
 func (s *Squad) VerifyPrepared(ctx context.Context, who ...common.Address) error {
 	for _, a := range who {
 		if err := s.requireDelegated(ctx, a); err != nil {
@@ -93,8 +98,8 @@ func (s *Squad) VerifyPrepared(ctx context.Context, who ...common.Address) error
 		if err != nil {
 			return err
 		}
-		if bound[0].(common.Address) == (common.Address{}) || allowance[0].(*big.Int).Cmp(entryFeeWei) < 0 {
-			return fmt.Errorf("%s 准备未完成，请检查绑定星探和授权状态后重试", short(a))
+		if bound[0].(common.Address) == (common.Address{}) || allowance[0].(*big.Int).Cmp(arenaDailyAllowanceWei) < 0 {
+			return fmt.Errorf("%s 准备未完成（今日入场额度不足 12 场），请重新授权后重试", short(a))
 		}
 	}
 	return nil

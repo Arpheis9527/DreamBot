@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"context"
@@ -323,6 +323,72 @@ func (b *Batch) loop(ctx context.Context, p Plan) {
 			b.st.Logf("ok", "本次完成：确认 %d 笔入场交易；收益保留，需收款时手动归集", txs)
 			return
 		}
+		// 币不够就少打：主号余额只够垫几个号，就把本批缩到能垫的个数（最少 1 个，逐个打），
+		// 避免"整批 16 个号要 1600"直接模拟失败、整组卡死。
+		if len(eligible) > 1 {
+			if cfg := b.run.Config(); cfg != nil {
+				bctx, bcancel := context.WithTimeout(ctx, 15*time.Second)
+				bal, berr := b.run.chain.tokenBalance(bctx, cfg.Token, master.Address)
+				bcancel()
+				switch {
+				case berr != nil:
+					b.st.Logf("warn", "读主号余额失败（按原批量继续）：%v", berr)
+				case bal != nil:
+					// 号里自己有钱（钱包+已结算 ≥ 入场费）的号自己入场，不占主号的钱；
+					// 只有"自己不够、要找主号补差额"的号才按主号余额算能打几个。
+					ownFmt := func(row *Pulse) *big.Int {
+						own := new(big.Int)
+						if row.Wallet != nil { own.Add(own, row.Wallet) }
+						if row.Settled != nil { own.Add(own, row.Settled) }
+						if row.Total != nil && row.Total.Cmp(own) > 0 { own.Set(row.Total) }
+						return own
+					}
+					selfOK := map[common.Address]bool{}
+					for _, row := range b.run.st.Snapshot().Rows {
+						if row != nil && ownFmt(row).Cmp(entryFeeWei) >= 0 { selfOK[row.Who] = true }
+					}
+					needMaster := make([]common.Address, 0, len(eligible))
+					for _, a := range eligible { if !selfOK[a] { needMaster = append(needMaster, a) } }
+					affordable := int(new(big.Int).Div(bal, entryFeeWei).Int64())
+					if affordable < 1 { affordable = 1 }
+					if affordable < len(needMaster) {
+						// 主号只够垫 affordable 个，其余先放一边；自己有钱的号照打
+						keep := make(map[common.Address]bool, len(needMaster))
+						for _, a := range needMaster[:affordable] { keep[a] = true }
+						filtered := make([]common.Address, 0, len(eligible))
+						for _, a := range eligible { if selfOK[a] || keep[a] { filtered = append(filtered, a) } }
+						b.st.Logf("warn", "主号余额 %s，只够垫 %d 个没钱的号；自己有钱的 %d 个照打（本批原 %d 个）", fmtUnits(bal), affordable, len(eligible)-len(needMaster), len(eligible))
+						eligible = filtered
+					} else if affordable < len(eligible) {
+						// 钱不够时先把"已打满"的号归集上来，钱留给还没打满的号用，别让打满的号占着钱空闲
+						done := make([]common.Address, 0, len(who))
+						for _, a := range who {
+							if current.Players[a].Matches >= uint64(MaxMatchesPerDay) {
+								done = append(done, a)
+							}
+						}
+						if len(done) > 0 {
+							if herr := b.harvest(ctx, done); herr == nil {
+								b.st.Logf("", "已归集打满的 %d 个号，钱留给没打满的号", len(done))
+								bctx2, bcancel2 := context.WithTimeout(ctx, 15*time.Second)
+								if bal2, berr2 := b.run.chain.tokenBalance(bctx2, cfg.Token, master.Address); berr2 == nil && bal2 != nil {
+									bal = bal2
+									affordable = int(new(big.Int).Div(bal, entryFeeWei).Int64())
+								}
+								bcancel2()
+							}
+						}
+					}
+					if affordable < 1 {
+						affordable = 1
+					}
+					if affordable < len(eligible) {
+						b.st.Logf("warn", "主号余额 %s，只够垫 %d 个号（本批原 %d 个），改为先打这几个", fmtUnits(bal), affordable, len(eligible))
+						eligible = eligible[:affordable]
+					}
+				}
+			}
+		}
 		if len(eligible) == 0 || (together && len(eligible) < remaining) {
 			// 剩下不足 24 人时照样把人送进场坐着（占住剩余座位），
 			// 等散户/其它玩家把人凑满 24 就开局；超过 20 分钟没人补位才结束。
@@ -351,6 +417,18 @@ func (b *Batch) loop(ctx context.Context, p Plan) {
 			}
 			next, err := b.awaitArenaChange(ctx, sq, arena, who, current, time.Until(waitSince.Add(20*time.Minute)), !*fastPlay)
 			if err != nil {
+				msg := err.Error()
+				// 公共 RPC 限流（429 / rate limit）不是真的打不动：歇一会儿接着等，别整组提前收工
+				if strings.Contains(msg, "429") || strings.Contains(strings.ToLower(msg), "rate limit") || strings.Contains(strings.ToLower(msg), "too many requests") {
+					b.set(func(pr *Progress) { pr.Reason = "RPC 限流，稍后自动重试" })
+					b.st.Logf("warn", "RPC 限流（429），30 秒后继续等待：%v", err)
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(30 * time.Second):
+					}
+					continue
+				}
 				b.set(func(pr *Progress) { pr.Reason = fmt.Sprintf("等待结束：%v", err) })
 				b.st.Logf("warn", "%v", err)
 				return
@@ -538,7 +616,26 @@ func (b *Batch) HarvestNow(who []common.Address) error {
 
 	go func() {
 		defer cancel()
-		if err := b.harvest(ctx, who); err != nil {
+		var herr error
+		for attempt := 1; attempt <= 4; attempt++ {
+			herr = b.harvest(ctx, who)
+			if herr == nil {
+				break
+			}
+			msg := strings.ToLower(herr.Error())
+			if !(strings.Contains(msg, "429") || strings.Contains(msg, "rate limit") || strings.Contains(msg, "too many requests")) {
+				break
+			}
+			b.st.Logf("warn", "归集遇到 RPC 限流（429），30 秒后重试（第 %d 次）", attempt)
+			select {
+			case <-ctx.Done():
+			case <-time.After(30 * time.Second):
+			}
+			if ctx.Err() != nil {
+				break
+			}
+		}
+		if err := herr; err != nil {
 			b.st.Logf("bad", "收集未完成：%v", err)
 			b.set(func(pr *Progress) { pr.Step = "收尾中：刷新余额、写收益表" })
 			b.finish()
