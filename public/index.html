@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-Hans">
   <head>
     <meta charset="utf-8" />
@@ -24,9 +24,7 @@
                data-1p-ignore data-lpignore="true" />
         <div class="lock-actions">
           <button id="lockBtn" class="go">解锁</button>
-          <button id="lockAllGroups" class="big">一键全组</button>
         </div>
-        <p class="lock-foot" style="margin-top:6px">一键全组：用同一密码解锁当前组，并同时开跑所有账号组</p>
         
         <p id="lockErr" class="lock-err" role="status" aria-live="polite"></p>
         <p class="lock-foot"><span id="lockVer">v—</span> · 密钥只保存在本机，密码不落盘</p>
@@ -363,6 +361,7 @@
                 <div id="groupChips" class="group-chips"></div>
                 <button id="btnNewGroup" type="button" class="lnk">＋ 新建账号组</button>
                 <button id="btnRestoreInline" type="button" class="lnk">已有备份？导入</button>
+                <button id="btnOpenNewGroup" type="button" class="lnk">用一条助记词新建账号组</button>
               </div>
               <div id="existingGroupsBox" class="existing-groups" hidden>
                 <label>本机已有账号组（直接读取，不要求先有主号）</label>
@@ -405,6 +404,51 @@
                 <button id="btnImport" class="go">加密并导入</button>
               </div>
               <p id="importResult" class="dim" role="status" aria-live="polite"></p>
+            </section>
+
+            <section id="secNewGroup" hidden>
+              <h2>用一条助记词新建账号组</h2>
+              <p class="dim">
+                这里填的是<strong>一整条新组</strong>：会新建一个账号组目录，当前组一个号都不动。
+                主号默认用第一个派生号，也可以自己指定序号。
+              </p>
+              <label for="ngName">新组名称</label
+              ><input id="ngName" placeholder="例如：孙总2组" autocomplete="off" />
+              <label for="ngMnemonic">助记词（12 / 24 个单词）</label
+              ><textarea
+                id="ngMnemonic"
+                rows="3"
+                placeholder="只在内存里用，不会明文保存；保存时用下面的密码加密"
+              ></textarea>
+              <div class="row">
+                <div class="fld">
+                  <label for="ngStart">起始序号</label
+                  ><input id="ngStart" type="number" min="0" value="0" />
+                </div>
+                <div class="fld">
+                  <label for="ngCount">派生数量</label
+                  ><input id="ngCount" type="number" min="1" max="500" value="24" />
+                </div>
+                <div class="fld">
+                  <label for="ngMaster">主号序号</label
+                  ><input id="ngMaster" type="number" min="0" value="0" />
+                  <span class="dim" style="font-size: 13px">填 0 = 第一个派生号</span>
+                </div>
+              </div>
+              <label for="ngPw">新组密钥文件密码</label
+              ><input
+                id="ngPw"
+                type="password"
+                autocomplete="off"
+                placeholder="这个新组的密码"
+                data-1p-ignore
+                data-lpignore="true"
+              />
+              <div class="ops">
+                <button id="ngCreate" type="button" class="go">创建账号组</button>
+                <button id="ngCancel" type="button" class="lnk">收起</button>
+              </div>
+              <p id="ngStatus" class="dim"></p>
             </section>
           
           <details id="vaultInfo">
@@ -556,6 +600,7 @@
           <div id="setupBody" hidden>
             <section id="secDerive">
               <h2>从已保存的助记词派生钱包</h2>
+              <div class="ops"></div>
               <p class="dim">
                 选择来源和序号，由本地程序读取加密文件、派生并保存。助记词不会传到网页；私钥账号不能派生。
               </p>
@@ -728,6 +773,10 @@
                 gas、补币和收款。开启后需将主号加入名册；已在名册的号无需重复加入。
               </p>
               <label class="chk"
+                ><input type="checkbox" id="cbPaused" />
+                暂停参赛（只监控，不自动开跑、一键全组和每日任务都会跳过）</label
+              >
+              <label class="chk"
                 ><input type="checkbox" id="cbChampionRotate" />
                 冠军轮换模式（中奖号退休、自动派生新号补位）</label
               >
@@ -789,6 +838,21 @@
         </div>
       </aside>
     </main>
+    <dialog id="updateDialog">
+      <form method="dialog" class="upd">
+        <h3>发现新版本 <span id="updLatest"></span></h3>
+        <p class="dim">当前版本 <span id="updCurrent"></span></p>
+        <div id="updChanges" class="upd-changes"></div>
+        <div id="updProgress" hidden>
+          <progress id="updBar" max="100" value="0"></progress>
+          <div class="dim" id="updText"></div>
+        </div>
+        <div class="ops">
+          <button type="button" id="updApply" class="go">下载并安装</button>
+          <button type="button" id="updClose" class="lnk">以后再说</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="passwordDialog">
       <form method="dialog">
         <label id="passwordPrompt" for="deletePassword"
