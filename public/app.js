@@ -545,6 +545,7 @@ function hydratePreferences() {
   }
   $("cbMasterPlays").checked = p.masterPlays;
   if ($("cbPaused")) $("cbPaused").checked = !!p.paused;
+  if ($("cbAutoBind")) $("cbAutoBind").checked = !!p.autoBindToMaster;
   if ($("cbChampionRotate")) $("cbChampionRotate").checked = !!p.championRotate;
   if ($("cbSkipSimulation")) $("cbSkipSimulation").checked = !!p.skipSimulation;
   if ($("inChampionTarget")) $("inChampionTarget").value = p.championTarget || 24;
@@ -560,6 +561,7 @@ function savePreferences() {
   const prefs = {
     masterPlays: $("cbMasterPlays").checked,
     paused: $("cbPaused") ? $("cbPaused").checked : false,
+    autoBindToMaster: $("cbAutoBind") ? $("cbAutoBind").checked : false,
     entryMode: $("entryMode").value,
     rounds: Number($("segRounds").querySelector("button.on")?.dataset.v || 12),
     all: allSelected,
@@ -2722,8 +2724,31 @@ window.addEventListener("load", async () => {
   if (V?.locked || !V?.hasVault) showTab("setup");
   async function poll() {
     if (!document.hidden) await tick();
+    if (!document.hidden) refreshBindWarn();
     setTimeout(poll, acting || V?.busy || V?.batch?.running ? 1000 : 5000);
   }
+
+let bindWarnAt = 0;
+async function refreshBindWarn(force) {
+  const el = $("bindWarn");
+  if (!el || !V || V.locked) { if (el) el.hidden = true; return; }
+  if (!force && Date.now() - bindWarnAt < 45000) return;
+  bindWarnAt = Date.now();
+  try {
+    const chk = await api("/api/bindings/check");
+    const parts = [];
+    if (chk.masterBound === false) {
+      parts.push("⚠️ 主号还没有绑定推荐关系（星探/上级），请先在链上绑定");
+    }
+    const ub = (chk.unbound || []).length;
+    if (ub > 0 && !(V.settings && V.settings.autoBindToMaster)) {
+      parts.push(`⚠️ 有 ${ub} 个号还没绑定推荐人；未授权自动绑定，请到“设置→参赛设置”勾选“允许自动绑定主号”，或手动绑定`);
+    }
+    el.hidden = parts.length === 0;
+    el.textContent = parts.join("；");
+  } catch (e) { /* 忽略检查失败，不打扰 */ }
+}
+
   setTimeout(poll, 5000);
 });
 
