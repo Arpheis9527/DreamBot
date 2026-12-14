@@ -152,6 +152,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		ChampionKeepAlive *int      `json:"championKeepAlive"`
 		SkipSimulation    *bool     `json:"skipSimulation"`
 		Paused            *bool     `json:"paused"`
+		AutoBindToMaster  *bool     `json:"autoBindToMaster"`
 	}
 	if err := s.body(r, &b); err != nil {
 		s.fail(w, 400, err)
@@ -193,6 +194,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if b.Paused != nil {
 			v.Paused = *b.Paused
+		}
+		if b.AutoBindToMaster != nil {
+			v.AutoBindToMaster = *b.AutoBindToMaster
 		}
 		if b.ChampionKeepAlive != nil {
 			keep := *b.ChampionKeepAlive
