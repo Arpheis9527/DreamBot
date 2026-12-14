@@ -82,7 +82,8 @@ func (s *Server) EnableServerMode(ctx context.Context, passwordFile, at string, 
 		}
 	}
 
-	if s.ks.Locked() && len(s.serverPassword) > 0 {
+	// 不管当前是不是"锁定"状态都试一次，日志里就能看到口令到底对不对
+	if len(s.serverPassword) > 0 {
 		if err := s.ks.Unlock(string(s.serverPassword)); err != nil {
 			s.st.Logf("warn", "服务器模式自动解锁失败：%v", err)
 		} else {
@@ -249,6 +250,32 @@ func (s *Server) runDaily(ctx context.Context, reason string) {
 		rcancel()
 	}
 
+	// 多组模式：账号组根目录下有多个组时，一次把所有组都跑一遍（等同「一键全组」）。
+	if allGroups := listGroups(s.groupRoot()); len(allGroups) > 1 && len(s.serverPassword) > 0 {
+		var groups []string
+		for _, g := range allGroups {
+			if !groupIsPaused(s.groupRoot(), g) {
+				groups = append(groups, g)
+			}
+		}
+		if len(groups) == 0 {
+			s.finishDaily(&rec, "done", "所有组都已暂停参赛（只监控），跳过")
+			return
+		}
+		s.st.Logf("ok", "每日任务（%s）：多组模式，启动 %d 个组", reason, len(groups))
+		log.Printf("  每日任务：多组模式，共 %d 个组", len(groups))
+		s.notifyf("开始全组代打：%d 个组（%s）", len(groups), reason)
+		runCtx, cancel := context.WithTimeout(ctx, 6*time.Hour)
+		defer cancel()
+		s.runAllGroups(runCtx, groups, string(s.serverPassword), MaxMatchesPerDay, true)
+		if s.ag.running {
+			s.finishDaily(&rec, "failed", "全组任务异常退出")
+			return
+		}
+		s.finishDaily(&rec, "done", "")
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Hour)
 	defer cancel()
 
@@ -259,6 +286,10 @@ func (s *Server) runDaily(ctx context.Context, reason string) {
 		return
 	}
 
+	if s.settings.Get().Paused {
+		s.finishDaily(&rec, "done", "该组已暂停参赛（只监控），跳过")
+		return
+	}
 	who, err := s.participants(ctx, nil)
 	if err != nil {
 		s.finishDaily(&rec, "failed", "取参赛账号失败："+err.Error())
@@ -373,10 +404,17 @@ func (s *Server) handleDailyRun(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, 400, err)
 		return
 	}
-	if err := s.requirePassword(b.Password); err != nil {
-		s.fail(w, 400, err)
+	// 服务器模式下本来就用口令文件解锁过了，允许不带密码从本机触发
+	//（只监听 127.0.0.1，而且必须带访问令牌）。界面里手动触发仍带密码，按原规则校验。
+	if b.Password != "" {
+		if err := s.requirePassword(b.Password); err != nil {
+			s.fail(w, 400, err)
+			return
+		}
+	} else if len(s.serverPassword) == 0 {
+		s.fail(w, 400, fmt.Errorf("此操作需要输入解锁密码确认"))
 		return
 	}
-	go s.runDaily(context.Background(), "手动触发")
+	go s.runDaily(context.Background(), "按顺序触发")
 	s.ok(w)
 }
