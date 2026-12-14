@@ -40,6 +40,11 @@ func (r *Runner) EnsureMasterActivated(ctx context.Context) error {
 	if parent != (common.Address{}) {
 		return nil
 	}
+	// 没有明确授权时不自动绑定主号（不默认绑 GENESIS），只提示。
+	if !r.settings.Get().AutoBindToMaster {
+		return fmt.Errorf("主号 %s 还没有绑定推荐关系（星探/上级）。未授权自动绑定：请先在“设置→参赛设置”勾选“允许自动绑定主号”，或先手动绑定主号后再部署/开跑",
+			short(master.Address))
+	}
 	r.st.Logf("", "主号还没有绑定上级，先绑定到 GENESIS 激活（否则不能当星探）")
 	data := append(append([]byte{}, bindSel...), common.LeftPadBytes(genesisShifu.Bytes(), 32)...)
 	rec, err := r.chain.SendCall(ctx, master, Mainnet.Arena, data, 80_000)
