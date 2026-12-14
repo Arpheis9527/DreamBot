@@ -143,6 +143,7 @@
                 <button id="btnQuickNewGroup" class="big quiet">新建组</button>
               </div>
               <div id="quickStatus" class="quick-status" role="status" aria-live="polite" hidden></div>
+              <div id="bindWarn" class="big-hint" hidden style="margin-top:8px"></div>
               <div id="allGroupsBox" class="panel" hidden style="margin-top:12px">
                 <div class="quick-top" style="margin-bottom:8px">
                   <strong>一键打所有组</strong>
@@ -776,6 +777,14 @@
                 ><input type="checkbox" id="cbPaused" />
                 暂停参赛（只监控，不自动开跑、一键全组和每日任务都会跳过）</label
               >
+              <label class="chk"
+                ><input type="checkbox" id="cbAutoBind" />
+                允许自动绑定（主号未绑定时激活到 GENESIS；未绑定子号自动绑到当前主号/星探；默认关闭）</label
+              >
+              <p class="dim">
+                默认不绑定任何东西：未勾选时，主号没绑关系、或有子号没绑推荐人，都会停下并提示；
+                勾选后才允许程序把主号激活、把未绑定子号自动绑到当前主号（走合约星探或直接 bind）。
+              </p>
               <label class="chk"
                 ><input type="checkbox" id="cbChampionRotate" />
                 冠军轮换模式（中奖号退休、自动派生新号补位）</label
