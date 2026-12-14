@@ -559,6 +559,9 @@ func (r *Runner) bindMembersToMaster(ctx context.Context, who []common.Address) 
 	if cfg == nil || master == nil || len(who) == 0 {
 		return nil
 	}
+	if !r.settings.Get().AutoBindToMaster {
+		return nil // 未显式授权：不自动绑定
+	}
 	if cfg.Shifu == master.Address {
 		return nil
 	}
@@ -596,6 +599,35 @@ func (r *Runner) bindMembersToMaster(ctx context.Context, who []common.Address) 
 	return nil
 }
 
+
+// unboundMembers 找出 who 里还没有绑定任何推荐人（masterOf==0）的账号（不含主号）。
+func (r *Runner) unboundMembers(ctx context.Context, who []common.Address) ([]common.Address, error) {
+	master := r.ks.Master()
+	if master == nil {
+		return nil, fmt.Errorf("密钥库里没有主号")
+	}
+	var addrs []common.Address
+	for _, a := range who {
+		if a != master.Address {
+			addrs = append(addrs, a)
+		}
+	}
+	if len(addrs) == 0 {
+		return nil, nil
+	}
+	bounds, err := r.chain.arenaMasterOfBatch(ctx, addrs)
+	if err != nil {
+		return nil, err
+	}
+	var out []common.Address
+	for _, a := range addrs {
+		if bounds[a] == (common.Address{}) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
 func (r *Runner) Prepare(ctx context.Context, who []common.Address) error {
 	if err := r.ks.requireLocalAccounts(who); err != nil {
 		return err
@@ -603,6 +635,18 @@ func (r *Runner) Prepare(ctx context.Context, who []common.Address) error {
 	sq, master, err := r.ready()
 	if err != nil {
 		return err
+	}
+	// 主号自己没绑定推荐关系：提示（不阻止）
+	if mb, merr := r.chain.arenaMasterOfBatch(ctx, []common.Address{master.Address}); merr == nil && mb[master.Address] == (common.Address{}) {
+		r.st.Logf("warn", "主号 %s 还没有绑定推荐关系（星探/上级），请先在链上绑定", short(master.Address))
+	}
+	// 默认不绑定任何东西：只有显式勾选“允许自动绑定主号”才自动绑未绑定的号；
+	// 否则遇到未绑定的号就停下并提示，避免默认把号绑到主号/主合约。
+	if unbound, uerr := r.unboundMembers(ctx, who); uerr == nil && len(unbound) > 0 {
+		if !r.settings.Get().AutoBindToMaster {
+			return fmt.Errorf("有 %d 个号还没有绑定推荐人/星探（例如 %s）。未授权自动绑定：请先在“设置→参赛设置”勾选“允许自动绑定主号”，或手动点“选中账号绑定星探+授权”后再开跑",
+				len(unbound), short(unbound[0]))
+		}
 	}
 	if err := r.bindMembersToMaster(ctx, who); err != nil {
 		r.st.Logf("warn", "绑定主号失败：%v", err)
