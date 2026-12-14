@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"context"
@@ -81,7 +81,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/allgroups/stop", s.guard(s.handleAllGroupsStop, true))
 	mux.HandleFunc("/api/group/switch", s.guard(s.handleGroupSwitch, true))
 	mux.HandleFunc("/api/group/create", s.guard(s.handleGroupCreate, true))
+	mux.HandleFunc("/api/group/create-mnemonic", s.guard(s.handleGroupCreateMnemonic, true))
 	mux.HandleFunc("/api/group/rename", s.guard(s.handleGroupRename, true))
+	mux.HandleFunc("/api/group/set-master", s.guard(s.handleSetMaster, true))
 	mux.HandleFunc("/api/vault/reload", s.guard(s.handleVaultReload, true))
 	mux.HandleFunc("/api/", http.NotFound)
 	mux.HandleFunc("/api/mandates/gather", s.guard(s.handleGatherMandates, true))
@@ -108,6 +110,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/busy/reset", s.guard(s.handleBusyReset, true))
 	mux.HandleFunc("/api/update/check", s.guard(s.handleUpdateCheck, false))
 	mux.HandleFunc("/api/update/apply", s.guard(s.handleUpdateApply, true))
+	mux.HandleFunc("/api/update/status", s.guard(s.handleUpdateStatus, false))
 	mux.HandleFunc("/api/deploy", s.guard(s.handleDeploy, true))
 	mux.HandleFunc("/api/deploy/force", s.guard(s.handleDeployForce, true))
 	mux.HandleFunc("/api/attach", s.guard(s.handleAttach, true))
@@ -1058,6 +1061,10 @@ func (s *Server) handleBatchStart(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(who) == 0 {
 		s.fail(w, 400, fmt.Errorf("请明确选择至少一个账号"))
+		return
+	}
+	if s.settings.Get().Paused {
+		s.fail(w, 400, fmt.Errorf("该组已暂停参赛（只监控）；要开打请先在设置里取消“暂停参赛”"))
 		return
 	}
 	if s.dailyDoneToday() && !b.Force {
