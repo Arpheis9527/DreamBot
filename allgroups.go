@@ -2,18 +2,19 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"os"
-	"math/big"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -114,6 +115,12 @@ type agState struct {
 		Reason    string `json:"reason"`
 		Harvested string `json:"harvested"`
 	} `json:"batch"`
+	Rows []struct {
+		Who          string `json:"who"`
+		MatchesToday uint64 `json:"matchesToday"`
+		Wallet       string `json:"wallet"`
+		Total        string `json:"total"`
+	} `json:"rows"`
 }
 
 func (st *agState) hasConfig() bool {
@@ -349,6 +356,22 @@ func (s *Server) runAllGroups(ctx context.Context, names []string, password stri
 		ready[n] = rd
 	}
 
+	// 2.5) 资金不足的组排到最后：先让不缺钱的组打完、归集，再回头打它
+	if len(names) > 1 {
+		needSelf := new(big.Int).Mul(big.NewInt(int64(len(s.ks.Seats())*fundSharePerSeat)), big.NewInt(1e18))
+		if !s.groupMasterHas(ctx, self, ready, needSelf) {
+			ordered := make([]string, 0, len(names))
+			for _, n := range names {
+				if n != self {
+					ordered = append(ordered, n)
+				}
+			}
+			ordered = append(ordered, self)
+			names = ordered
+			s.st.Logf("", "[资金] 本组主号不够垫满 %d 个号，排到最后打（先让别的组打完再借）", len(s.ks.Seats()))
+		}
+	}
+
 	// 3) 资金互助：主号不够下一场本金的，从别的组主号借过来
 	if shareFunds {
 		s.shareFunds(ctx, names, self, password, ready)
@@ -368,6 +391,10 @@ func (s *Server) runAllGroups(ctx context.Context, names []string, password stri
 			continue
 		}
 		if n == self {
+			// 排到最后打：这时别的组已归集，再借一次
+			if shareFunds {
+				s.shareFunds(ctx, names, self, password, ready)
+			}
 			who, err := s.participants(ctx, nil)
 			if err != nil {
 				fail(n, fmt.Errorf("当前组准备失败：%w", err))
@@ -394,73 +421,443 @@ func (s *Server) runAllGroups(ctx context.Context, names []string, password stri
 		phase(n, "打场")
 	}
 
-	// 3) 监视 + 归集（连续两次确认空闲才归集，避免刚开打那一瞬间误判）
+	// 3) 盯到每组打满为止：一旦空闲就查还差几场，没满就补币再来一轮
+	const maxRestarts = 40
+	restarts := map[string]int{}
+	finished := map[string]bool{}
+	remainSeen := map[string]int{}
 	for ctx.Err() == nil {
 		allDone := true
 		for _, n := range names {
-			r := s.runInfo(n)
-			if r == nil || r.done || r.Phase == "失败" {
+			if finished[n] {
 				continue
 			}
+			r := s.runInfo(n)
+			if r == nil || r.Phase == "失败" {
+				finished[n] = true
+				continue
+			}
+			idle := false
+			var child *agChild
 			if n == self {
 				b := s.st.Snapshot().Batch
-				busy := s.st.Busy() != ""
+				idle = !b.Running && s.st.Busy() == ""
 				s.ag.update(n, func(x *agRun) {
 					x.Round, x.Rounds, x.Step, x.Entered, x.Reason = b.Round, b.Rounds, b.Step, b.Entered, b.Reason
-					if b.Running || busy {
-						x.started = true
-						x.idle = 0
-					} else {
+					if idle {
 						x.idle++
+					} else {
+						x.idle = 0
 					}
 				})
-				cur := s.runInfo(n)
-				if cur == nil || cur.idle < 2 {
-					allDone = false
+			} else {
+				child = s.ag.child(n)
+				if child == nil {
+					finished[n] = true
 					continue
 				}
-				phase(n, "归集")
-				s.harvestSelf(ctx, n, password)
-				continue
-			}
-			c := s.ag.child(n)
-			if c == nil {
-				continue
-			}
-			var st agState
-			if err := c.call("/api/state", nil, &st); err != nil {
-				fail(n, err)
-				c.stop()
-				continue
-			}
-			s.ag.update(n, func(x *agRun) {
-				x.Round, x.Rounds, x.Step, x.Entered, x.Reason = st.Batch.Round, st.Batch.Rounds, st.Batch.Step, st.Batch.Entered, st.Batch.Reason
-				if st.Batch.Running || st.Busy != "" {
-					x.started = true
-					x.idle = 0
-				} else {
-					x.idle++
+				var st agState
+				if err := child.call("/api/state", nil, &st); err != nil {
+					fail(n, err)
+					child.stop()
+					finished[n] = true
+					continue
 				}
-			})
-			cur := s.runInfo(n)
-			if cur == nil || cur.idle < 2 {
+				idle = !st.Batch.Running && st.Busy == ""
+				s.ag.update(n, func(x *agRun) {
+					x.Round, x.Rounds, x.Step, x.Entered, x.Reason = st.Batch.Round, st.Batch.Rounds, st.Batch.Step, st.Batch.Entered, st.Batch.Reason
+					if idle {
+						x.idle++
+					} else {
+						x.idle = 0
+					}
+				})
+			}
+			if !idle {
 				allDone = false
 				continue
 			}
-			phase(n, "归集")
-			s.harvestChild(ctx, c, password)
-			c.stop()
+			// 连续两次确认空闲再判断，避免刚开打那一瞬间误判
+			if cur := s.runInfo(n); cur == nil || cur.idle < 2 {
+				allDone = false
+				continue
+			}
+			remain, zero, claimable, err := s.groupRemaining(n, self, ready)
+			if err != nil {
+				s.st.Logf("warn", "[全组] %s 读今日场次失败（稍后重试）：%v", n, err)
+				allDone = false
+				continue
+			}
+			if remain == 0 {
+				remainSeen[n] = 0
+				finished[n] = true
+				phase(n, "打满")
+				phase(n, "归集")
+				if n == self {
+					s.harvestSelf(ctx, n, password)
+				} else {
+					s.harvestChild(ctx, child, password)
+					// 不立刻 stop：后面本组缺钱时还要从这里借
+				}
+				continue
+			}
+			allDone = false
+			remainSeen[n] = remain
+			if restarts[n] >= maxRestarts {
+				fail(n, fmt.Errorf("补打 %d 轮还差 %d 场没打满，先停在这里（多半是席位抢不到或额度/资金问题）", restarts[n], remain))
+				finished[n] = true
+				continue
+			}
+			// 只有"一场没打"的号才需要主号先垫本金，一场 100；多备一场的余量
+			need := new(big.Int).Mul(big.NewInt(int64(zero+1)), entryFeeWei)
+			if !s.groupMasterHas(ctx, n, ready, need) && claimable.Sign() > 0 {
+				phase(n, "归集凑钱")
+				s.st.Logf("", "[全组] %s 主号不够垫本金，先把号里 %s fLGNS 归集上来", n, fmtUnits(claimable))
+				if n == self {
+					s.harvestSelf(ctx, n, password)
+				} else {
+					s.harvestChild(ctx, child, password)
+				}
+			}
+			s.ensureGroupFunds(ctx, n, self, password, ready, need, finished)
+			// 上一轮可能把今天的入场额度用完了，补打前先把授权补回 1200
+			s.reauthorize(ctx, n, self, password, ready)
+			restarts[n]++
+			s.st.Logf("", "[全组] %s 还差 %d 场，补打第 %d 轮", n, remain, restarts[n])
+			if n == self {
+				who, perr := s.participants(ctx, nil)
+				if perr != nil {
+					fail(n, perr)
+					finished[n] = true
+					continue
+				}
+				if err := s.batch.Start(Plan{Rounds: rounds, Who: who, EntryMode: "flexible"}); err != nil {
+					fail(n, err)
+					finished[n] = true
+					continue
+				}
+			} else {
+				if err := s.startChildBatch(ctx, child, ready[n].addrs, rounds); err != nil {
+					fail(n, err)
+					finished[n] = true
+					continue
+				}
+			}
+			phase(n, "打场")
+			s.ag.update(n, func(x *agRun) {
+				x.idle = 0
+				x.started = true
+			})
 		}
 		if allDone {
+			s.writeRunResult(names, remainSeen)
 			s.checkGroupTables(names, startedAt)
 			return
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(3 * time.Second):
+		case <-time.After(5 * time.Second):
 		}
 	}
+}
+
+// groupRemaining 数这一组今天还差多少场（按每个号 12 场算），
+// 顺便数出"一场没打"的号：只有这些号才需要主号先垫一场本金。
+func (s *Server) groupRemaining(name, self string, ready map[string]*agReady) (int, int, *big.Int, error) {
+	rd := ready[name]
+	if rd == nil || len(rd.addrs) == 0 {
+		return 0, 0, nil, fmt.Errorf("没有账号信息")
+	}
+	matches := map[common.Address]uint64{}
+	claimable := new(big.Int)
+	if name == self {
+		for _, row := range s.st.Snapshot().Rows {
+			if row != nil {
+				matches[row.Who] = row.MatchesToday
+				if row.Total != nil {
+					claimable.Add(claimable, row.Total)
+				}
+			}
+		}
+	} else {
+		c := s.ag.child(name)
+		if c == nil {
+			return 0, 0, nil, fmt.Errorf("没有实例")
+		}
+		var st agState
+		if err := c.call("/api/state", nil, &st); err != nil {
+			return 0, 0, nil, err
+		}
+		for _, row := range st.Rows {
+			matches[common.HexToAddress(row.Who)] = row.MatchesToday
+			claimable.Add(claimable, unitsToWei(row.Total))
+		}
+	}
+	// 缺场只统计限号名单内的号：名单外的号本来就不打，不能算进"没打满"。
+	expect := rd.addrs
+	if allow := s.playOnlyForGroup(name); len(allow) > 0 {
+		set := make(map[common.Address]bool, len(allow))
+		for _, a := range allow {
+			set[a] = true
+		}
+		keep := make([]string, 0, len(expect))
+		for _, a := range expect {
+			if set[common.HexToAddress(a)] {
+				keep = append(keep, a)
+			}
+		}
+		if len(keep) > 0 {
+			expect = keep
+		}
+	}
+	remain, zero := 0, 0
+	for _, a := range expect {
+		m := matches[common.HexToAddress(a)]
+		if m == 0 {
+			zero++
+		}
+		if m < MaxMatchesPerDay {
+			remain += MaxMatchesPerDay - int(m)
+		}
+	}
+	return remain, zero, claimable, nil
+}
+
+// playOnlyForGroup 读某个组的 play-only.json（限号名单）。没有就返回 nil。
+func (s *Server) playOnlyForGroup(name string) []common.Address {
+	raw, err := os.ReadFile(filepath.Join(s.groupRoot(), name, "play-only.json"))
+	if err != nil {
+		return nil
+	}
+	var v struct {
+		Addresses []string `json:"addresses"`
+	}
+	if json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	out := make([]common.Address, 0, len(v.Addresses))
+	for _, a := range v.Addresses {
+		if strings.TrimSpace(a) != "" {
+			out = append(out, common.HexToAddress(strings.TrimSpace(a)))
+		}
+	}
+	return out
+}
+
+// unitsToWei 把界面上那种"123.4567"的字符串换成 wei。
+func unitsToWei(s string) *big.Int {
+	out := new(big.Int)
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return out
+	}
+	f, ok := new(big.Float).SetString(s)
+	if !ok {
+		return out
+	}
+	f.Mul(f, new(big.Float).SetInt(big.NewInt(1e18)))
+	if v, _ := f.Int(nil); v != nil {
+		return v
+	}
+	return out
+}
+
+// reauthorize 补打前把入场额度补回"一天 12 场"。
+// 打满 12 场后额度正好用光，不补的话下一轮模拟会全部失败（表现就是"0/17 能入场"）。
+func (s *Server) reauthorize(ctx context.Context, name, self, password string, ready map[string]*agReady) {
+	rd := ready[name]
+	if rd == nil || len(rd.addrs) == 0 {
+		return
+	}
+	if name == self {
+		addrs := make([]common.Address, 0, len(rd.addrs))
+		for _, a := range rd.addrs {
+			addrs = append(addrs, common.HexToAddress(a))
+		}
+		if err := s.run.Prepare(ctx, addrs); err != nil {
+			s.st.Logf("warn", "[全组] %s 补授权没成功：%v", name, err)
+		}
+		return
+	}
+	c := s.ag.child(name)
+	if c == nil {
+		return
+	}
+	if err := s.callRetry(ctx, c, "/api/prepare", "补授权", map[string]any{"addresses": rd.addrs}); err != nil {
+		s.st.Logf("warn", "[全组] %s 补授权没成功：%v", name, err)
+	}
+}
+
+// groupMasterHas 看这一组主号余额够不够 need。
+func (s *Server) groupMasterHas(ctx context.Context, name string, ready map[string]*agReady, need *big.Int) bool {
+	rd := ready[name]
+	if rd == nil {
+		return false
+	}
+	bctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	bal, err := s.chain.tokenBalance(bctx, Mainnet.Token, rd.master)
+	if err != nil || bal == nil {
+		return true // 读不到就别乱归集，交给后面的借款逻辑
+	}
+	return bal.Cmp(need) >= 0
+}
+
+// fundIsolated 这组不参与跨组借币：孙总1组单独核算，只用自己的钱。
+// 需要临时改时用环境变量 DREAMBOT_ISOLATED_GROUPS="组A,组B" 覆盖。
+func fundIsolated(name string) bool {
+	if v := strings.TrimSpace(os.Getenv("DREAMBOT_ISOLATED_GROUPS")); v != "" {
+		for _, n := range strings.Split(v, ",") {
+			if strings.TrimSpace(n) == name {
+				return true
+			}
+		}
+		return false
+	}
+	return name == "孙总1组"
+}
+
+// ensureGroupFunds 某个组主号余额不够就打借条：从余额最多的组调过来。
+// 已经打满的组不再需要留本金，它的余额可以整笔借出去。
+// 隔离组（孙总1组）既不借入也不借出。
+func (s *Server) ensureGroupFunds(ctx context.Context, name, self, password string, ready map[string]*agReady, need *big.Int, finished map[string]bool) {
+	target := ready[name]
+	if target == nil || need.Sign() <= 0 {
+		return
+	}
+	if fundIsolated(name) {
+		s.st.Logf("", "[资金] %s 是隔离组，只用本组的钱，不向其他组借", name)
+		return
+	}
+	bctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	bal, err := s.chain.tokenBalance(bctx, Mainnet.Token, target.master)
+	cancel()
+	if err != nil || bal == nil {
+		s.st.Logf("warn", "[资金] 读 %s 主号余额失败：%v", name, err)
+		return
+	}
+	if bal.Cmp(need) >= 0 {
+		return
+	}
+	gap := new(big.Int).Sub(need, bal)
+	s.st.Logf("", "[资金] %s 还差 %s fLGNS，开始向其他组借", name, fmtUnits(gap))
+	type donor struct {
+		name    string
+		surplus *big.Int
+	}
+	var donors []donor
+	for other, rd := range ready {
+		if other == name || rd == nil || rd.master == (common.Address{}) {
+			continue
+		}
+		if fundIsolated(other) {
+			continue // 隔离组的钱不参与调配
+		}
+		dctx, dcancel := context.WithTimeout(ctx, 20*time.Second)
+		b, derr := s.chain.tokenBalance(dctx, Mainnet.Token, rd.master)
+		dcancel()
+		if derr != nil || b == nil {
+			continue
+		}
+		floor := new(big.Int).Mul(big.NewInt(int64(rd.seats*fundSharePerSeat)), big.NewInt(1e18))
+		if finished[other] {
+			floor = new(big.Int) // 打满的组不用再留本金
+		}
+		surplus := new(big.Int).Sub(b, floor)
+		if surplus.Sign() > 0 {
+			donors = append(donors, donor{name: other, surplus: surplus})
+		}
+	}
+	sort.Slice(donors, func(i, j int) bool { return donors[i].surplus.Cmp(donors[j].surplus) > 0 })
+	for _, d := range donors {
+		if gap.Sign() <= 0 {
+			break
+		}
+		take := new(big.Int).Set(gap)
+		if take.Cmp(d.surplus) > 0 {
+			take.Set(d.surplus)
+		}
+		if err := s.sendFrom(ctx, d.name, self, target.master, take, password); err != nil {
+			s.st.Logf("warn", "[资金] %s → %s 借 %s 失败：%v", d.name, name, fmtUnits(take), err)
+			continue
+		}
+		s.st.Logf("ok", "[资金] %s → %s 借到 %s fLGNS", d.name, name, fmtUnits(take))
+		gap.Sub(gap, take)
+		d.surplus.Sub(d.surplus, take)
+	}
+	if gap.Sign() > 0 {
+		s.st.Logf("warn", "[资金] %s 还差 %s fLGNS，其他组也没余量了", name, fmtUnits(gap))
+	}
+}
+
+// agGroupResult / agRunResult 是全组跑完后的自检结果，收尾脚本据此判断能不能推群。
+type agGroupResult struct {
+	Name      string `json:"name"`
+	Missing   int    `json:"missing"`
+	Harvested bool   `json:"harvested"`
+	Phase     string `json:"phase"`
+	Error     string `json:"error"`
+}
+
+type agRunResult struct {
+	Date       string          `json:"date"`
+	FinishedAt string          `json:"finishedAt"`
+	OK         bool            `json:"ok"`
+	Groups     []agGroupResult `json:"groups"`
+}
+
+func (s *Server) writeRunResult(names []string, remain map[string]int) {
+	res := agRunResult{
+		Date:       todayCST(),
+		FinishedAt: time.Now().Format("2006-01-02 15:04:05"),
+		OK:         true,
+	}
+	for _, n := range names {
+		r := s.runInfo(n)
+		g := agGroupResult{Name: n, Missing: remain[n]}
+		if r != nil {
+			g.Phase = r.Phase
+			g.Error = r.Error
+			g.Harvested = r.Phase == "完成" && r.Error == ""
+		}
+		if g.Missing > 0 || !g.Harvested || g.Error != "" {
+			res.OK = false
+		}
+		res.Groups = append(res.Groups, g)
+	}
+	if body, err := json.MarshalIndent(res, "", "  "); err == nil {
+		path := filepath.Join(filepath.Dir(s.groupRoot()), "全组结果.json")
+		if err := atomicPrivateWrite(path, body); err == nil {
+			if res.OK {
+				s.st.Logf("ok", "[全组] 自检通过：全部账号打满、归集完成")
+			} else {
+				s.st.Logf("warn", "[全组] 自检没过：还有号没打满或没归集，详见 全组结果.json")
+			}
+		}
+	}
+	s.reportHook(res.OK)
+}
+
+// reportHook 自检通过就立刻跑配置好的收尾命令（推图表），不用等 cron。
+func (s *Server) reportHook(ok bool) {
+	cmd := os.Getenv("DREAMBOT_REPORT_CMD")
+	if cmd == "" {
+		return
+	}
+	tag := "失败"
+	if ok {
+		tag = "通过"
+	}
+	s.st.Logf("", "[全组] 自检%s，立刻执行收尾：%s", tag, cmd)
+	go func() {
+		c := exec.Command("/bin/sh", "-c", cmd)
+		if out, err := c.CombinedOutput(); err != nil {
+			s.st.Logf("warn", "[全组] 收尾命令失败：%v %s", err, strings.TrimSpace(string(out)))
+		} else {
+			s.st.Logf("ok", "[全组] 收尾命令完成")
+		}
+	}()
 }
 
 // checkGroupTables 全组跑完后核对每组的收益表有没有今天这次写入，没有就在日志里点名。
@@ -491,6 +888,51 @@ func (s *Server) runInfo(name string) *agRun {
 		}
 	}
 	return nil
+}
+
+// callRetry 把"上一笔交易还没确认 / 超时"这类临时错误重试几次，
+// 给上一笔交易留出上链时间，避免一次抖动就让整组失败。
+func (s *Server) callRetry(ctx context.Context, c *agChild, path, label string, body any) error {
+	const attempts = 4
+	var last error
+	for attempt := 1; attempt <= attempts; attempt++ {
+		err := c.call(path, body, nil)
+		if err == nil {
+			return nil
+		}
+		last = err
+		if !transientCallError(err) || attempt == attempts {
+			break
+		}
+		// 上一笔交易卡住时，先让那个实例自己核查/重发一次，再等它上链
+		if strings.Contains(err.Error(), "尚未确认") {
+			_ = c.call("/api/transaction/recover", nil, nil)
+		}
+		s.st.Logf("warn", "[全组] %s %s没成功（%v），等 20 秒再试（第 %d/%d 次）", c.name, label, err, attempt, attempts-1)
+		select {
+		case <-time.After(20 * time.Second):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return last
+}
+
+// transientCallError 判断是不是"等一下再来"就能过去的错误。
+func transientCallError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	for _, key := range []string{
+		"尚未确认", "context deadline exceeded", "超时", "timeout",
+		"connection reset", "EOF", "502", "503", "504", "busy", "正在",
+	} {
+		if strings.Contains(msg, key) {
+			return true
+		}
+	}
+	return false
 }
 
 // agReady 是一组"准备就绪、还没开打"的状态，用于资金互助后再统一开打。
@@ -525,17 +967,18 @@ func (s *Server) prepareChildReady(ctx context.Context, c *agChild, password str
 		addrs = append(addrs, seat.Address)
 	}
 	// 先委托：后面「加名册 / 拜师授权」都是走主号地址的代理调用，
-	// 没委托时这些调用等于没发，prepare 读链上名册时会发现缺人。
-	if err := c.call("/api/delegate", map[string]any{"addresses": addrs}, nil); err != nil && !strings.Contains(err.Error(), "已经委托") {
+	// 没委托时这些调用等于没发，prepare 会在链上读名册时发现缺人。
+	if err := s.callRetry(ctx, c, "/api/delegate", "委托", map[string]any{"addresses": addrs}); err != nil && !strings.Contains(err.Error(), "已经委托") {
 		return nil, fmt.Errorf("委托失败：%w", err)
 	}
+	// 委托后再读一次状态，拿最新的名册人数
 	_ = c.call("/api/state", nil, &st)
 	if st.Overview.Total < float64(len(addrs)) {
-		if err := c.call("/api/roster/add", map[string]any{"addresses": addrs}, nil); err != nil {
+		if err := s.callRetry(ctx, c, "/api/roster/add", "加名册", map[string]any{"addresses": addrs}); err != nil {
 			return nil, fmt.Errorf("加入名册失败：%w", err)
 		}
 	}
-	if err := c.call("/api/prepare", map[string]any{"addresses": addrs}, nil); err != nil {
+	if err := s.callRetry(ctx, c, "/api/prepare", "拜师授权", map[string]any{"addresses": addrs}); err != nil {
 		return nil, fmt.Errorf("拜师/授权失败：%w", err)
 	}
 	master := common.HexToAddress(st.Master)
@@ -627,7 +1070,10 @@ func planFundShare(items []fundItem) []fundMove {
 			continue
 		}
 		need := new(big.Int).Sub(b.item.floor, b.bal)
-		for need.Sign() > 0 {
+		for {
+			if need.Sign() <= 0 {
+				break
+			}
 			var best *slot
 			var bestSurplus *big.Int
 			for _, d := range slots {
@@ -667,6 +1113,9 @@ func (s *Server) shareFunds(ctx context.Context, names []string, self, password 
 		if rd == nil || rd.master == (common.Address{}) {
 			continue
 		}
+		if fundIsolated(n) {
+			continue // 隔离组不参与整体调剂
+		}
 		bctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		bal, err := s.chain.tokenBalance(bctx, Mainnet.Token, rd.master)
 		cancel()
@@ -679,7 +1128,6 @@ func (s *Server) shareFunds(ctx context.Context, names []string, self, password 
 		masters[n] = rd.master
 	}
 	moves := planFundShare(items)
-	borrowed := map[string]*big.Int{}
 	for _, m := range moves {
 		to, ok := masters[m.to]
 		if !ok {
@@ -690,21 +1138,22 @@ func (s *Server) shareFunds(ctx context.Context, names []string, self, password 
 			continue
 		}
 		s.st.Logf("ok", "[资金] %s → %s 借到 %s fLGNS", m.from, m.to, fmtUnits(m.amount))
-		if borrowed[m.to] == nil {
-			borrowed[m.to] = new(big.Int)
-		}
-		borrowed[m.to].Add(borrowed[m.to], m.amount)
 	}
+	// 借完还差多少，如实报出来
+	left := map[string]*big.Int{}
 	for _, it := range items {
-		if it.bal.Cmp(it.floor) >= 0 {
-			continue
+		if it.bal.Cmp(it.floor) < 0 {
+			left[it.name] = new(big.Int).Sub(it.floor, it.bal)
 		}
-		need := new(big.Int).Sub(it.floor, it.bal)
-		if v := borrowed[it.name]; v != nil {
-			need.Sub(need, v)
+	}
+	for _, m := range moves {
+		if v, ok := left[m.to]; ok {
+			v.Sub(v, m.amount)
 		}
+	}
+	for name, need := range left {
 		if need.Sign() > 0 {
-			s.st.Logf("warn", "[资金] %s 还差 %s fLGNS，其他组也没余量了", it.name, fmtUnits(need))
+			s.st.Logf("warn", "[资金] %s 还差 %s fLGNS，其他组也没余量了", name, fmtUnits(need))
 		}
 	}
 }
@@ -718,9 +1167,9 @@ func (s *Server) sendFrom(ctx context.Context, donor, self string, to common.Add
 	if c == nil {
 		return fmt.Errorf("没有这个组的实例")
 	}
-	return c.call("/api/send", map[string]any{
+	return s.callRetry(ctx, c, "/api/send", "转账", map[string]any{
 		"to": to.Hex(), "amount": fmtUnits(amount), "password": password,
-	}, nil)
+	})
 }
 
 // ensureSelfRoster 当前窗口这组的账号如果没进名册，先补进去（已齐就跳过）。
@@ -769,23 +1218,40 @@ func (s *Server) ensureSelfDelegated(ctx context.Context) error {
 	return nil
 }
 
-// ensureSelfContract 当前窗口这组没连合约时，自动载入它自己保存的合约。
+// ensureSelfContract 当前窗口这组没连合约时自动接上：
+// 先等解锁后的异步载入，再用本机保存的地址，最后按主号扫链上已部署的合约。
+// 全程不部署新合约，避免影响别的设备上正在用的那份。
 func (s *Server) ensureSelfContract(ctx context.Context) error {
 	if s.run.Config() != nil {
 		return nil
 	}
-	saved := strings.TrimSpace(s.settings.Get().Contract)
-	if saved == "" {
-		return fmt.Errorf("当前组还没连接过合约：先在设置里载入或部署一次")
+	// 刚解锁时合约是异步载入的，先给 20 秒，别急着报“没连接过合约”
+	deadline := time.Now().Add(20 * time.Second)
+	for s.run.Config() == nil && time.Now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
 	}
-	addr, err := parseAddr(saved)
-	if err != nil {
-		return err
+	if s.run.Config() != nil {
+		return nil
 	}
-	if err := s.run.Attach(ctx, addr); err != nil {
-		return fmt.Errorf("载入合约失败：%w", err)
+	if saved := strings.TrimSpace(s.settings.Get().Contract); saved != "" {
+		if addr, err := parseAddr(saved); err == nil {
+			if aerr := s.run.Attach(ctx, addr); aerr == nil {
+				return s.saveConnection()
+			}
+		}
 	}
-	return s.saveConnection()
+	if found, derr := s.discoverContract(ctx); derr == nil && found != (common.Address{}) {
+		if aerr := s.run.Attach(ctx, found); aerr == nil {
+			_ = s.saveConnection()
+			s.st.Logf("ok", "已自动接上主号部署过的合约 %s（没有重新部署）", short(found))
+			return nil
+		}
+	}
+	return fmt.Errorf("这个组还没有合约：在「设置」里载入或部署一次，之后就能直接一键全组")
 }
 
 func (s *Server) harvestSelf(ctx context.Context, name, password string) {
@@ -915,16 +1381,39 @@ func (s *Server) childSeats(c *agChild) []string {
 
 // ---- 接口 ----
 
+
+// groupIsPaused 读取某组的 keys.json.settings.json，判断是否“暂停参赛（只监控）”。
+func groupIsPaused(root, name string) bool {
+	b, err := os.ReadFile(filepath.Join(root, name, "keys.json.settings.json"))
+	if err != nil {
+		return false
+	}
+	var v struct {
+		Paused bool `json:"paused"`
+	}
+	if json.Unmarshal(b, &v) != nil {
+		return false
+	}
+	return v.Paused
+}
+
 func (s *Server) handleAllGroups(w http.ResponseWriter, r *http.Request) {
 	root := s.groupRoot()
 	names := listGroups(root)
 	running, runs := s.ag.snapshot()
 	self := s.currentGroup()
+	var paused []string
+	for _, n := range names {
+		if groupIsPaused(root, n) {
+			paused = append(paused, n)
+		}
+	}
 	s.writeJSON(w, 200, map[string]any{
 		"groups":  names,
 		"self":    self,
 		"running": running,
 		"runs":    runs,
+		"paused":  paused,
 	})
 }
 
@@ -952,15 +1441,23 @@ func (s *Server) handleAllGroupsStart(w http.ResponseWriter, r *http.Request) {
 		have[n] = true
 	}
 	var names []string
+	var skippedPaused []string
 	seen := map[string]bool{}
 	for _, n := range b.Groups {
 		if have[n] && !seen[n] {
 			seen[n] = true
+			if groupIsPaused(root, n) {
+				skippedPaused = append(skippedPaused, n)
+				continue
+			}
 			names = append(names, n)
 		}
 	}
+	if len(skippedPaused) > 0 {
+		s.st.Logf("warn", "跳过已暂停参赛的组：%s", strings.Join(skippedPaused, "、"))
+	}
 	if len(names) == 0 {
-		s.fail(w, 400, fmt.Errorf("至少选一个组"))
+		s.fail(w, 400, fmt.Errorf("选中的组都已暂停参赛（只监控）"))
 		return
 	}
 	s.ag.mu.Lock()
