@@ -9,13 +9,13 @@ on:
       version_code:
         description: "版本号 code（与 state.go 的 appVersion 对应）"
         required: false
-        default: "96"
+        default: "97"
 
 permissions:
   contents: write
 
 env:
-  VERSION_CODE: ${{ github.event.inputs.version_code || '96' }}
+  VERSION_CODE: ${{ github.event.inputs.version_code || '97' }}
 
 jobs:
   windows:
