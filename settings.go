@@ -32,6 +32,7 @@ type Settings struct {
 	ChampionKeepAlive int   `json:"championKeepAlive,omitempty"`
 	SkipSimulation    bool  `json:"skipSimulation,omitempty"`
 	Paused            bool  `json:"paused,omitempty"` // 只监控、不参赛；一键全组/每日任务会跳过
+	AutoBindToMaster  bool  `json:"autoBindToMaster,omitempty"` // 显式授权：未绑定推荐人的号自动绑到主号（默认关闭）
 	Rotated        []string `json:"rotated,omitempty"`
 }
 
