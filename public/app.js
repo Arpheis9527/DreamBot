@@ -544,6 +544,7 @@ function hydratePreferences() {
     (p.selected || []).forEach((a) => picked.add(a.toLowerCase()));
   }
   $("cbMasterPlays").checked = p.masterPlays;
+  if ($("cbPaused")) $("cbPaused").checked = !!p.paused;
   if ($("cbChampionRotate")) $("cbChampionRotate").checked = !!p.championRotate;
   if ($("cbSkipSimulation")) $("cbSkipSimulation").checked = !!p.skipSimulation;
   if ($("inChampionTarget")) $("inChampionTarget").value = p.championTarget || 24;
@@ -558,6 +559,7 @@ function hydratePreferences() {
 function savePreferences() {
   const prefs = {
     masterPlays: $("cbMasterPlays").checked,
+    paused: $("cbPaused") ? $("cbPaused").checked : false,
     entryMode: $("entryMode").value,
     rounds: Number($("segRounds").querySelector("button.on")?.dataset.v || 12),
     all: allSelected,
@@ -901,7 +903,7 @@ function render() {
       const isM = s.kind === "master";
       const low = s.address.toLowerCase();
       return groupHeading(s.address, shownSeats[i - 1]?.address, "setup", 6) + `<tr>
-      <td><div class="chk account-name"><input type="checkbox" class="delegate-pick" data-a="${esc(s.address)}"${setupPicked.has(low) ? " checked" : ""}${prepBusy ? " disabled" : ""} aria-label="选择账号 ${i + 1}" /><span class="nm">${i + 1}. ${esc(s.label)}</span></div>${addressHTML(s.address)}</td>
+      <td><div class="chk account-name"><input type="checkbox" class="delegate-pick" data-a="${esc(s.address)}"${setupPicked.has(low) ? " checked" : ""}${prepBusy ? " disabled" : ""} aria-label="选择账号 ${i + 1}" /><span class="dotmaster${isM ? " on" : ""}" data-a="${esc(s.address)}" title="${isM ? "当前主号" : "点这个圆点设为主号"}" role="button" tabindex="0"></span><span class="nm">${i + 1}. ${esc(s.label)}</span></div>${addressHTML(s.address)}</td>
       <td data-label="身份"><span class="pill ${isM ? "ok" : "dim"}">${isM ? "主号" : "队员"}</span></td>
       <td data-label="在名册">${inRoster.has(low) ? yes : no}</td>
       <td data-label="已委托" title="${esc(V.delegationError || '是否委托到当前合约，与加入名册无关')}">${delegated[low] === true ? yes : delegated[low] === false ? no : `<span class="pill dim">${V.delegationError ? '读取失败' : '待核对'}</span>`}</td>
@@ -1590,6 +1592,56 @@ function wire() {
     };
   }
   if ($("btnCheckUpdate")) {
+    const updRender = (info) => {
+      $("updLatest").textContent = info.latest || "";
+      $("updCurrent").textContent = info.current || "";
+      const box = $("updChanges");
+      box.innerHTML = "";
+      const list = Array.isArray(info.changes) ? info.changes : [];
+      if (list.length) {
+        for (const kind of ["新增", "优化", "修复", "调整"]) {
+          const items = list.filter((c) => c.kind === kind);
+          if (!items.length) continue;
+          const h = document.createElement("div");
+          h.className = "upd-kind";
+          h.textContent = kind;
+          box.appendChild(h);
+          const ul = document.createElement("ul");
+          for (const it of items) {
+            const li = document.createElement("li");
+            li.textContent = it.text;
+            ul.appendChild(li);
+          }
+          box.appendChild(ul);
+        }
+      } else if (info.notes) {
+        const pre = document.createElement("p");
+        pre.className = "dim";
+        pre.textContent = info.notes;
+        box.appendChild(pre);
+      }
+    };
+    const updPoll = async () => {
+      try {
+        const r = await api("/api/update/status");
+        const p = r.progress || {};
+        const mb = (n) => (n / 1048576).toFixed(1);
+        $("updProgress").hidden = false;
+        $("updBar").value = p.percent || 0;
+        $("updText").textContent = p.total
+          ? `${p.stage || "下载中"} ${p.percent || 0}%（${mb(p.done || 0)} / ${mb(p.total)} MB）`
+          : `${p.stage || "下载中"}${p.done ? " " + mb(p.done) + " MB" : ""}`;
+        if (p.error) {
+          $("updText").textContent = "更新失败：" + p.error;
+          $("updApply").disabled = false;
+          return;
+        }
+        if (p.running) return setTimeout(updPoll, 400);
+        if ((p.percent || 0) >= 100) $("updText").textContent = "已下载并校验完成，程序即将退出并自动安装重启…";
+      } catch (err) {
+        $("updText").textContent = "读取进度失败：" + (err.message || err);
+      }
+    };
     $("btnCheckUpdate").onclick = async () => {
       const bridge = window.DreamBotNative;
       if (bridge && typeof bridge.checkUpdate === "function") {
@@ -1604,62 +1656,36 @@ function wire() {
       }
       if (r.error) return alert(r.error);
       if (!r.available) return alert(`已是最新版本 ${r.current}`);
-      const lines = [`发现新版本 ${r.latest}（当前 ${r.current}）`];
-      if (r.notes) lines.push("", r.notes);
-      if (r.downloadUrl) lines.push("", "下载地址：", r.downloadUrl);
-      lines.push("", r.canApply ? "现在下载并安装吗？安装时程序会自动重启。" : "这个平台需要手动下载更新。");
-      const ok = await appConfirm(lines.join("\n"));
-      if (!ok || !r.canApply) return;
-      try {
-        await api("/api/update/apply", {});
-        alert("新版本已开始下载安装，程序会自动重启。");
-      } catch (e) {
-        alert("安装更新失败：" + (e.message || e));
+      if (!r.canApply) {
+        updRender(r);
+        if (await appConfirm(`发现新版本 ${r.latest}（当前 ${r.current}），是否打开下载页？`)) {
+          if (r.downloadUrl) window.open(r.downloadUrl, "_blank");
+        }
+        return;
       }
+      updRender(r);
+      $("updProgress").hidden = true;
+      $("updBar").value = 0;
+      $("updText").textContent = "";
+      $("updApply").disabled = false;
+      $("updateDialog").showModal();
     };
-  }
-
-  // ---- 一键打所有组（管理当前窗口 + 后台子进程） ----
-  if ($("btnAllGroups")) {
-    $("btnAllGroups").onclick = async () => {
-      const box = $("allGroupsBox");
-      box.hidden = !box.hidden;
-      if (!box.hidden) {
-        agListed = false;
-        await allGroupsRefresh(true);
-        await allGroupsPoll();
-      }
-    };
-  }
-  if ($("btnAllGroupsStart")) {
-    $("btnAllGroupsStart").onclick = async () => {
-      const picked = [...$("allGroupsList").querySelectorAll("input:checked")].map((x) => x.value);
-      if (!picked.length) return alert("至少选一个组");
-      const pw = await askPassword("输入各组统一的解锁密码，确认开始全组代打", "开始全组");
-      if (!pw) return;
-      try {
-        await api("/api/allgroups/start", {
-          groups: picked,
-          password: pw,
-          rounds: Number(segVal("segRounds")) || 12,
-          shareFunds: $("allGroupsShareFunds") ? $("allGroupsShareFunds").checked : false,
-        });
-        setQuick("全组已开始…");
-        allGroupsPoll();
-      } catch (err) {
-        alert("启动失败：" + (err.message || err));
-      }
-    };
-  }
-  if ($("btnAllGroupsStop")) {
-    $("btnAllGroupsStop").onclick = async () => {
-      try {
-        await api("/api/allgroups/stop", {});
-        setQuick("已请求停止全组");
-      } catch (err) {
-        alert(err.message || err);
-      }
-    };
+    if ($("updClose")) $("updClose").onclick = () => $("updateDialog").close();
+    if ($("updApply")) {
+      $("updApply").onclick = async () => {
+        $("updApply").disabled = true;
+        $("updProgress").hidden = false;
+        $("updBar").value = 0;
+        $("updText").textContent = "正在连接更新服务器…";
+        try {
+          await api("/api/update/apply", {});
+          updPoll();
+        } catch (err) {
+          $("updText").textContent = "更新失败：" + (err.message || err);
+          $("updApply").disabled = false;
+        }
+      };
+    }
   }
 
   let agTimer = 0;
@@ -1692,11 +1718,13 @@ function wire() {
         const keep = new Set(
           [...listEl.querySelectorAll("input:checked")].map((x) => x.value),
         );
+        const pausedSet = new Set(r.paused || []);
         listEl.innerHTML = r.groups
           .map((g) => {
-            const on = keep.size === 0 || keep.has(g) ? "checked" : "";
-            const tag = g === r.self ? "（当前窗口）" : "";
-            return `<label class="dim" style="display:inline-block;margin-right:16px"><input type="checkbox" value="${esc(g)}" ${on}> ${esc(g)}${tag}</label>`;
+            const pz = pausedSet.has(g);
+            const on = pz ? "" : keep.size === 0 || keep.has(g) ? "checked" : "";
+            const tag = (g === r.self ? "（当前窗口）" : "") + (pz ? "（已暂停）" : "");
+            return `<label class="dim" style="display:inline-block;margin-right:16px"><input type="checkbox" value="${esc(g)}" ${on} ${pz ? "disabled" : ""}> ${esc(g)}${tag}</label>`;
           })
           .join("");
         agListed = true;
@@ -2651,46 +2679,14 @@ if (btnAutoDeploy) {
   });
 }
 
-async function doAllGroupsFromLock() {
-  const btn = $("lockAllGroups");
-  const pwEl = $("lockPw");
-  if (!pwEl) return;
-  const password = pwEl.value;
-  if (!password) { if (lockErr) lockErr.textContent = "请输入密码"; if (lockPw) lockPw.focus(); return; }
-  if (btn) btn.disabled = true;
-  if (lockErr) lockErr.textContent = "正在解锁并启动全组…";
-  try {
-    await api("/api/unlock", { password });
-    const g = await api("/api/allgroups");
-    const groups = (g.groups || []).filter((x) => x);
-    if (!groups.length) throw new Error("没有账号组");
-    await api("/api/allgroups/start", { groups, password, rounds: 12 });
-    pwEl.value = "";
-    allSelected = true;
-    picked.clear();
-    forceAllOnce = true;
-    V = await api("/api/state");
-    setLockMode(false);
-    render();
-    const box = $("allGroupsBox");
-    if (box) {
-      box.hidden = false;
-      agListed = false;
-      await allGroupsRefresh(true);
-      allGroupsPoll();
-    }
-    setQuick("全组已开始…");
-  } catch (err) {
-    if (lockErr) lockErr.textContent = "全组启动失败：" + (err.message || err);
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-}
-
-if ($("lockAllGroups")) $("lockAllGroups").addEventListener("click", doAllGroupsFromLock);
 if (lockPw) lockPw.addEventListener("keydown", (e) => { if (e.key === "Enter") doUnlock(); });
 if (lockBtn) lockBtn.addEventListener("click", doUnlock);
 
+// 全局刷新：顶层的事件处理器（派生、导入等）也能用到
+async function refreshState() {
+  V = await api("/api/state");
+  render();
+}
 async function tick() {
   if (selectionDrag || tickInFlight) return;
   // 锁屏时不再轮询：解锁/切组都会主动查一次，避免每秒刷新打断下拉选择
@@ -2826,6 +2822,26 @@ if (passwordCancelBtn) {
   };
 }
 
+// 点账号旁边的小圆点设为主号（#seatRows 委托里调用）
+window.setMasterByDot = async function setMasterByDot(dot) {
+  if (!dot || dot.classList.contains("on")) return;
+  const addr = dot.dataset.a;
+  if (!addr) return;
+  if (!(await appConfirm(`把这个号设为主号？\n\n${addr}\n\n原主号会降为队员；换主号后程序会按新主号重新找已部署的合约。`))) return;
+  const pw = await askPassword("输入密钥文件密码以确认切换主号", "设为主号");
+  if (!pw) return;
+  const old = dot.style.opacity;
+  dot.style.opacity = "0.4";
+  try {
+    await api("/api/group/set-master", { address: addr, password: pw });
+    V = await api("/api/state");
+    render();
+  } catch (err) {
+    alert("切换主号失败：" + (err.message || err));
+  } finally {
+    dot.style.opacity = old;
+  }
+};
 function askPassword(
   message = "输入密钥文件密码以确认删除",
   button = "确认删除",
@@ -3131,3 +3147,73 @@ if ($("btnCancelRedeploy")) {
   setInterval(syncHeader, 1500);
   syncHeader();
 })();
+/* dotmaster-master-switch：点账号前的小圆点切换主号。
+   放在外部脚本里（页面 CSP 是 script-src 'self'，行内 onclick 会被拦）。*/
+document.addEventListener("click", async (ev) => {
+  const dot = ev.target && ev.target.closest ? ev.target.closest("span.dotmaster") : null;
+  if (!dot) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (dot.classList.contains("on")) return;
+  const addr = dot.dataset.a;
+  if (!addr) return;
+  if (!(await appConfirm(`把这个号设为主号？\n\n${addr}\n\n原主号会降为队员；换主号后程序会按新主号重新找已部署的合约。`))) return;
+  const pw = await askPassword("输入密钥文件密码以确认切换主号", "设为主号");
+  if (!pw) return;
+  dot.style.opacity = "0.4";
+  try {
+    await api("/api/group/set-master", { address: addr, password: pw });
+    V = await api("/api/state");
+    render();
+  } catch (err) {
+    alert("切换主号失败：" + (err.message || err));
+  } finally {
+    dot.style.opacity = "";
+  }
+});
+  // ---- 用一条助记词新建账号组（独立板块）----
+  if ($("btnOpenNewGroup")) {
+    $("btnOpenNewGroup").onclick = () => {
+      const sec = $("secNewGroup");
+      sec.hidden = false;
+      $("ngStatus").textContent = "";
+      sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      $("ngName").focus();
+    };
+  }
+  if ($("ngCancel")) {
+    $("ngCancel").onclick = () => {
+      $("secNewGroup").hidden = true;
+      $("ngStatus").textContent = "";
+    };
+  }
+  if ($("ngCreate")) {
+    $("ngCreate").onclick = async () => {
+      const body = {
+        name: $("ngName").value.trim(),
+        mnemonic: $("ngMnemonic").value.trim().replace(/\s+/g, " "),
+        start: Number($("ngStart").value || 0),
+        count: Number($("ngCount").value || 24),
+        masterIndex: Number($("ngMaster").value || 0),
+        password: $("ngPw").value,
+      };
+      const st = $("ngStatus");
+      if (!body.name) { st.textContent = "先填新组名称"; return $("ngName").focus(); }
+      if (!body.mnemonic) { st.textContent = "先填助记词"; return $("ngMnemonic").focus(); }
+      if (!body.password) { st.textContent = "先填这个新组的密码"; return $("ngPw").focus(); }
+      $("ngCreate").disabled = true;
+      st.textContent = "正在创建…";
+      try {
+        const r = await api("/api/group/create-mnemonic", body);
+        $("ngMnemonic").value = "";
+        $("ngPw").value = "";
+        st.textContent = `✓ 已新建账号组「${r.group}」，派生 ${r.added} 个号` + (r.master ? `，主号 ${r.master}` : "") + "。切到新组就能看到。";
+        V = await api("/api/state");
+        render();
+      } catch (err) {
+        st.textContent = "创建失败：" + (err.message || err);
+      } finally {
+        $("ngCreate").disabled = false;
+      }
+    };
+  }
