@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>DreamBot 服务器版操作面板</title>
+<style>
+  :root{
+    --bg:#06080b; --panel:#0c1016; --panel2:#090c11; --line:#1b222b;
+    --ink:#e9edf1; --dim:#98a0aa; --faint:#6f7680;
+    --lime:#c8ff45; --red:#ff7a6a; --amber:#ffc95c; --blue:#7ab8ff;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  input[type=checkbox]{width:auto;accent-color:var(--lime)}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif;}
+  body{padding:18px 22px 40px;}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  h1{font:700 16px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.14em;color:var(--lime);margin:0}
+  h2{font:700 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.14em;color:#9aa2ac;margin:0 0 12px;display:flex;align-items:center;gap:8px;text-transform:uppercase}
+  h2::before{content:"";width:2px;height:12px;background:var(--lime)}
+  .head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .head .spacer{flex:1}
+  .sub{color:var(--faint);font-size:12px}
+  .card{background:linear-gradient(180deg,#0d1117,#090c11);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;}
+  .card h3{font-size:14px;margin:0 0 4px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 14px}
+  .full{grid-column:1/-1}
+  label.lb{display:block;font:600 11px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:#8a929d;margin:0 0 5px;text-transform:uppercase}
+  input[type=text],input[type=password],input[type=number],input[type=time],select,textarea{
+    width:100%;background:#05080b;border:1px solid #1f2731;color:var(--ink);border-radius:6px;padding:9px 11px;font-size:13px;outline:none;
+  }
+  input:focus,select:focus,textarea:focus{border-color:rgba(200,255,69,.55);box-shadow:0 0 0 1px rgba(200,255,69,.15)}
+  input:disabled{opacity:.65;background:#0b0f14}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .muted{color:var(--faint);font-size:12px}
+  .err{color:var(--red)}
+  .ok{color:var(--lime)}
+  .warn{color:var(--amber)}
+  button,.btn{background:#0d1117;border:1px solid #26303c;color:#cfd4da;border-radius:6px;padding:8px 12px;font:600 12.5px/1 "Segoe UI",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  button:hover:not(:disabled),.btn:hover{border-color:#3a4552;color:#fff}
+  button.go,.btn.go{border-color:rgba(200,255,69,.5);color:var(--lime);background:#0b1116}
+  button.go:hover:not(:disabled){background:rgba(200,255,69,.1)}
+  button.danger{border-color:rgba(255,122,106,.4);color:var(--red)}
+  button.small{padding:5px 9px;font-size:12px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .chip{display:inline-block;padding:2px 7px;border-radius:99px;border:1px solid #26303c;font-size:11px;color:#aab2bc}
+  .chip.on{border-color:rgba(200,255,69,.45);color:var(--lime)}
+  .chip.off{border-color:rgba(255,122,106,.4);color:var(--red)}
+  .chip.loc{border-color:rgba(122,184,255,.4);color:var(--blue)}
+  .hint{background:rgba(122,184,255,.07);border:1px solid rgba(122,184,255,.2);border-radius:8px;padding:10px 12px;font-size:12.5px;color:#b9c4d0;margin:10px 0}
+  .biglink{display:inline-flex;align-items:center;gap:8px;background:rgba(200,255,69,.08);border:1px dashed rgba(200,255,69,.5);color:var(--lime);border-radius:8px;padding:10px 14px;font-size:14px;font-weight:600;cursor:pointer}
+  .biglink:hover{background:rgba(200,255,69,.14);text-decoration:none}
+  .grp{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid #1b222b;border-radius:7px;background:#080b0f}
+  .grp input{width:auto;accent-color:#c8ff45}
+  .grp .meta{color:var(--faint);font-size:11.5px;margin-left:auto;text-align:right}
+  .grps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+  pre.log{background:#04060a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.55 ui-monospace,Consolas,monospace;color:#c3c9d1;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 0}
+  pre.out{background:#04060a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.55 ui-monospace,Consolas,monospace;color:#c3c9d1;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 0;display:none}
+  pre.out.show{display:block}
+  .srv{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+  .srv .host{font:700 14px/1.4 ui-monospace,Consolas,monospace;color:var(--ink)}
+  .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .toast{position:fixed;right:18px;bottom:18px;background:#131a22;border:1px solid #2a3542;color:var(--ink);padding:9px 13px;border-radius:8px;font-size:13px;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none;max-width:420px}
+  .toast.show{display:block}
+  .toast.err{border-color:rgba(255,122,106,.5);color:#ffd4cd}
+  .sep{height:1px;background:var(--line);margin:14px 0}
+  .eye{background:none;border:none;color:#9aa2ac;padding:0 6px;cursor:pointer;font-size:15px;line-height:1}
+  .pwdwrap{display:flex;align-items:center;gap:4px}
+  .pwdwrap input{flex:1}
+  .tut{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .tag{font-size:11px;border:1px solid #28323e;border-radius:4px;padding:1px 6px;color:#aab2bc}
+  .lockhint{font-size:12px;color:var(--lime);margin-top:6px}
+  .docs a{display:inline-block;margin-right:14px}
+  .table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .table th,.table td{border-bottom:1px solid #161d25;padding:7px 8px;text-align:left;vertical-align:top}
+  .table th{color:#8a929d;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .table td.mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#aab2bc}
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>DREAMBOT 服务器版操作面板</h1>
+  <span class="sub" id="verLine"></span>
+  <span class="spacer"></span>
+  <a href="#" data-act="back-local" class="btn small">← 返回本地功能（开始 / 设置）</a>
+</div>
+
+<div id="loading" class="muted">正在读取本机配置…</div>
+
+<!-- ============ 首次设置向导 ============ -->
+<div id="wizard" hidden>
+  <div class="hint">
+    第一次使用？按下面顺序填好服务器和账户组，就可以一键把 DreamBot 部署到服务器（服务器上运行的是完整版界面，本地「开始 / 设置」里的功能它都有）。
+    信息默认保存在本机（服务器密码可选“记住”，其余下次打开自动读取）；<b>解锁密码只在内存使用、本机不保存</b>，确认可解锁后才随部署上传到服务器。完成后可在「服务器列表」里重新打开设置向导修改。
+  </div>
+
+  <section class="card">
+    <h2>1 · 服务器</h2>
+    <div id="aliyunCta" style="margin-bottom:10px">
+      <button type="button" class="biglink" data-act="open-aliyun">第一次使用？点这里创建你的第1台浏览器</button>
+      <span class="muted" style="margin-left:8px">会在默认浏览器打开阿里云轻量应用服务器页面</span>
+    </div>
+    <div id="aliyunSmall" style="margin-bottom:10px" hidden>
+      <button type="button" class="small" data-act="open-aliyun">需要新服务器？阿里云轻量</button>
+    </div>
+    <div class="grid">
+      <div class="full" id="serverPickerWrap"></div>
+      <div>
+        <label class="lb" for="wizUser">SSH 用户</label>
+        <input id="wizUser" type="text" value="root" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label class="lb" for="wizPort">SSH 端口</label>
+        <input id="wizPort" type="number" value="22" min="1" max="65535">
+      </div>
+      <div class="full">
+        <label class="lb" for="wizSrvPwd">服务器密码（root 登录密码）</label>
+        <div class="pwdwrap">
+          <input id="wizSrvPwd" type="password" placeholder="只在本次运行内存里；勾选“记住密码”才保存到本机" autocomplete="new-password" spellcheck="false">
+          <button type="button" class="eye" data-act="toggle-eye" data-target="wizSrvPwd" title="显示/隐藏">👁</button>
+        </div>
+        <label class="row" style="margin-top:8px;font-size:12.5px;color:#b7bdc6">
+          <input id="wizRemember" type="checkbox" style="width:auto;accent-color:#c8ff45"> 记住服务器密码（保存在本机配置文件；不勾选则只在本次运行内存，重启后需重填）
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2 · 本机公钥</h2>
+    <label class="lb">本机部署公钥（SSH 免密登录用）</label>
+    <div class="row">
+      <input id="wizPubKey" type="text" readonly spellcheck="false" style="flex:1;min-width:260px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px">
+      <button type="button" data-act="get-key">不知道怎么获取？点这里获取</button>
+      <button type="button" data-act="copy-key" class="small">复制</button>
+    </div>
+    <div class="muted" style="margin-top:6px">点击后会自动获取并填入公钥（首次会自动生成一对 SSH 部署密钥）；部署时也会自动安装到服务器。</div>
+    <div class="muted" style="margin-top:4px">私钥路径（只保存在本机，不会上传）：<code id="wizKeyPath">—</code></div>
+  </section>
+
+  <section class="card">
+    <h2>3 · 账户组</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button type="button" class="small" data-act="grp-all">全选</button>
+      <button type="button" class="small" data-act="grp-none">全不选</button>
+      <select id="wizGroupSingle" style="width:190px;max-width:46vw" aria-label="快速单选账户组"><option value="">快速单选账户组…</option></select>
+      <span class="muted">默认从本地 data 目录读取；也可以指定路径扫描/读取或重新导入组。可多选，也可用右侧下拉快速单选。</span>
+    </div>
+    <div id="groupList" class="grps"></div>
+    <div class="sep"></div>
+    <div class="grid">
+      <div class="full">
+        <label class="lb">指定路径扫描 / 读取 / 重新导入组</label>
+        <div class="row">
+          <input id="grpPath" type="text" placeholder="例如 D:\FunBot\data（扫描目录下所有组）或 D:\某处\keys.json（单个组）" style="flex:1;min-width:260px">
+          <button type="button" data-act="read-path">扫描 / 读取路径</button>
+          <button type="button" data-act="import-path">导入到本地组</button>
+          <button type="button" data-act="new-group">新建组</button>
+        </div>
+        <label class="row" style="margin-top:8px;font-size:12.5px;color:#b7bdc6">
+          <input id="grpOverwrite" type="checkbox" style="width:auto;accent-color:#c8ff45"> 同名组允许覆盖（导入/新建时使用）
+        </label>
+        <div class="muted" style="margin-top:6px">「扫描 / 读取路径」：后端支持目录扫描时会列出该目录下所有含 keys.json 的组；不支持时按单个组目录/keys.json 读取。读取后会把组加入列表并勾选；「导入到本地组」「新建组」会复制到本地 data 目录。</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>4 · 账户解锁密码</h2>
+    <label class="lb" for="wizUnlockPwd">解锁密码（加密密钥库密码）</label>
+    <div class="row">
+      <div class="pwdwrap" style="flex:1;min-width:260px">
+        <input id="wizUnlockPwd" type="password" placeholder="默认显示为 *，点右侧眼睛可查看核对" autocomplete="new-password" spellcheck="false">
+        <button type="button" class="eye" data-act="toggle-eye" data-target="wizUnlockPwd" title="显示/隐藏">👁</button>
+      </div>
+      <button type="button" id="btnVerify" data-act="verify-pwd">确认并锁定</button>
+      <button type="button" class="small" id="btnResetPwd" data-act="reset-pwd" hidden>重填密码</button>
+    </div>
+    <div id="pwdHint" class="muted" style="margin-top:7px">
+      点「确认并锁定」会逐组校验所选账户组能否用此密码解锁；全部通过后输入框锁定。解锁密码只在内存使用、本机不保存，确认后才随部署上传到服务器 <code>/opt/dreambot/password</code>（与账户组数据目录分开，不会和账户组放同一目录）。
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>5 · 自动推送（DeBox / Telegram，可选）</h2>
+    <div class="grid">
+      <div>
+        <label class="lb" for="botDeboxKey">DeBox Bot Token（App Key）</label>
+        <input id="botDeboxKey" type="text" placeholder="DeBox 后台获取的 App Key（即 Bot Token）" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label class="lb" for="botDeboxGroup">DeBox 群 ID（Group ID）</label>
+        <input id="botDeboxGroup" type="text" placeholder="例如 cc0onr82" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label class="lb" for="botTgToken">Telegram Bot Token</label>
+        <input id="botTgToken" type="text" placeholder="BotFather 给的 token" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label class="lb" for="botTgChat">Telegram Chat ID</label>
+        <input id="botTgChat" type="text" placeholder="群/频道 chat_id，例如 -1001234567890" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="full">
+        <div class="tut">
+          <button type="button" class="go" data-act="open-bot-doc">第一次使用，点击这里开始创建bot</button>
+          <button type="button" data-act="open-domain-doc">域名 / 反代教程</button>
+          <button type="button" data-act="push-config-wiz">保存推送配置</button>
+        </div>
+        <div class="muted" style="margin-top:6px">教程随安装包附带（<code>docs/bot.html</code>、<code>docs/domain.html</code>），包含 DeBox / Telegram 机器人创建步骤和原文链接；只填一个也能工作，Telegram 留空 = 跳过，都不填则只打局不推送。</div>
+        <div id="pushStatus" class="muted" style="margin-top:6px"></div>
+        <div class="muted" style="margin-top:4px">「保存推送配置」会先保存到本机，再写入当前服务器（首次使用请先完成部署；之后改推送可点它直接生效，无需重新部署）。不填推送可直接跳过。</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>6 · 每天自动开跑时间</h2>
+    <div class="row">
+      <input id="wizDailyAt" type="time" value="01:00" style="width:140px">
+      <span class="muted">服务器时区按北京时间（UTC+8）触发每日任务；也可以在服务器界面里手动开始。</span>
+    </div>
+    <div class="sep"></div>
+    <div class="row">
+      <button type="button" class="go" id="btnDeploy" data-act="deploy">开始部署到服务器</button>
+      <button type="button" class="small" data-act="skip-deploy">完成（跳过推送，稍后部署）</button>
+      <span class="muted">部署会以当前勾选的账户组为准；服务器上原有组目录会被替换（收益表 xlsx 保留）。也可以先完成设置，之后到服务器列表里点「同步账户组与密码」再部署。</span>
+    </div>
+    <pre id="deployLog" class="log" hidden></pre>
+  </section>
+</div>
+
+<!-- ============ 设置完成后的主界面 ============ -->
+<div id="main" hidden>
+  <div class="row" style="margin-bottom:10px">
+    <button type="button" data-act="add-server">＋ 添加服务器</button>
+    <button type="button" data-act="edit-settings">重新打开设置向导</button>
+    <button type="button" data-act="refresh">刷新</button>
+    <span class="spacer" style="flex:1"></span>
+    <button type="button" data-act="push-config" title="把已保存的 DeBox / Telegram 推送配置写入当前服务器">保存推送配置</button>
+  </div>
+  <div class="row" style="margin-bottom:12px">
+    <label class="muted" for="pullDir" style="margin:0">保存目录（留空=默认下载目录）</label>
+    <input id="pullDir" type="text" placeholder="留空 = 默认下载目录" autocomplete="off" spellcheck="false" style="width:280px;max-width:46vw">
+    <span class="muted">未指定时，拉取的结果默认放到：<code id="dlDir"></code></span>
+  </div>
+
+  <section class="card">
+    <h2>服务器列表</h2>
+    <div id="serverList"></div>
+    <div class="muted" id="noServer" hidden>还没有服务器。点“＋ 添加服务器”开始。</div>
+  </section>
+
+  <section class="card">
+    <h2>本地账户组列表</h2>
+    <div class="row" style="margin-bottom:8px">
+      <label class="row" style="gap:5px;margin:0;font-size:12.5px;color:#b7bdc6"><input type="checkbox" id="mainGroupAll" style="width:auto;accent-color:#c8ff45"> 全选</label>
+      <button type="button" class="small" data-act="main-grp-none">全不选</button>
+      <select id="mainGroupSingle" style="width:190px;max-width:46vw" aria-label="快速单选账户组"><option value="">快速单选账户组…</option></select>
+      <span class="muted" id="mainGroupMeta"></span>
+      <span class="spacer" style="flex:1"></span>
+      <button type="button" class="small" data-act="edit-settings">管理账户组（扫描 / 导入 / 新建）</button>
+    </div>
+    <table class="table" id="localGroupTable"></table>
+    <div class="muted" style="margin-top:8px">勾选要同步到服务器的账户组（可多选，也可用下拉快速单选；修改后自动保存）；空组/无效组不可选。修改路径/导入/新建请进设置向导。服务器界面里的功能与本地版一致。</div>
+  </section>
+
+  <section class="card docs">
+    <h2>教程与帮助</h2>
+    <a href="#" data-act="open-bot-doc">机器人推送创建教程（DeBox / Telegram 等）</a>
+    <a href="#" data-act="open-domain-doc">域名注册 + 反向代理到服务器教程</a>
+    <div class="muted" style="margin-top:8px">教程文件在安装包 <code>docs/</code> 目录里，也可以直接双击打开。</div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="server-panel.js"></script>
+</body>
+</html>

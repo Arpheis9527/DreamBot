@@ -22,7 +22,7 @@ import (
 
 const (
 	pcUpdateManifest = "https://raterbot.site/dreambot/pc-version.json"
-	pcUpdateCode = 209
+	pcUpdateCode = 220
 )
 
 type pcManifest struct {
@@ -301,15 +301,19 @@ func startPCUpdate(newExe, target string) error {
 	if err != nil {
 		return fmt.Errorf("找不到可写目录放更新脚本：%w", err)
 	}
+	// 不再用 tasklist | find 等进程退出：find 会开黑窗、卡在「选择」模式关不掉。
+	// 直接循环 copy 覆盖，旧进程关掉后文件不再占用就能复制成功，最多等 60 秒。
 	body := "@echo off\r\n" +
 		"setlocal\r\n" +
+		"set /a tries=0\r\n" +
 		":wait\r\n" +
-		"tasklist /FI \"PID eq %~1\" /NH 2>nul | find \"%~1\" >nul\r\n" +
-		"if not errorlevel 1 (\r\n" +
-		"  timeout /t 1 /nobreak >nul\r\n" +
-		"  goto wait\r\n" +
-		")\r\n" +
-		"copy /y \"%~2\" \"%~3\" >nul\r\n" +
+		"copy /y \"%~2\" \"%~3\" >nul 2>nul\r\n" +
+		"if not errorlevel 1 goto ok\r\n" +
+		"set /a tries+=1\r\n" +
+		"if %tries% GEQ 60 exit /b 1\r\n" +
+		"timeout /t 1 /nobreak >nul\r\n" +
+		"goto wait\r\n" +
+		":ok\r\n" +
 		"start \"\" \"%~3\"\r\n" +
 		"del /f /q \"%~2\" >nul 2>nul\r\n" +
 		"(goto) 2>nul & del \"%~f0\"\r\n"

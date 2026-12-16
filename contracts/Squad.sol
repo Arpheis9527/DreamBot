@@ -173,6 +173,9 @@ contract Squad {
         _;
     }
 
+    // 接收原生 POL：委托状态下主号也能正常收钱（充值/归集 gas 不再需要先撤委托）
+    receive() external payable {}
+
     constructor(address arena, address token, address lineage, address gasToken, address master, address shifu) {
         if (arena == address(0) || token == address(0) || lineage == address(0)) revert ZeroAddress();
         if (master == address(0) || shifu == address(0)) revert ZeroAddress();

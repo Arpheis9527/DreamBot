@@ -86,3 +86,69 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 	}
 	s.ok(w)
 }
+
+// SendValue 从主号转出原生 POL（给别组主号补 gas 用）。
+func (r *Runner) SendValue(ctx context.Context, to common.Address, amount *big.Int) error {
+	if amount == nil || amount.Sign() <= 0 {
+		return fmt.Errorf("转入数量无效")
+	}
+	if r.ks.Locked() {
+		return fmt.Errorf("请先解锁密钥文件")
+	}
+	master := r.ks.Master()
+	if master == nil {
+		return fmt.Errorf("还没有主号")
+	}
+	if to == (common.Address{}) || to == master.Address {
+		return fmt.Errorf("收币地址无效")
+	}
+	bal, err := r.chain.nativeBalance(ctx, master.Address)
+	if err != nil {
+		return fmt.Errorf("读主号 POL 余额失败：%w", err)
+	}
+	if bal.Cmp(amount) < 0 {
+		return fmt.Errorf("主号 POL 不足：%s < %s", fmtUnits(bal), fmtUnits(amount))
+	}
+	rec, err := r.chain.SendValue(ctx, master, to, amount)
+	if err != nil {
+		return err
+	}
+	if rec.Status != 1 {
+		return fmt.Errorf("转 POL 被链上回滚（%s）", rec.TxHash.Hex())
+	}
+	r.st.Logf("ok", "已转出 %s POL → %s（%s）", fmtUnits(amount), short(to), rec.TxHash.Hex())
+	return nil
+}
+
+func (s *Server) handleSendValue(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		To       string `json:"to"`
+		Amount   string `json:"amount"`
+		Password string `json:"password"`
+	}
+	if err := s.body(r, &b); err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	to, err := parseAddr(b.To)
+	if err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	amount, err := parseFundingAmount(b.Amount)
+	if err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	if err := s.requirePassword(b.Password); err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	if err := s.busy("转 POL", func(ctx context.Context) error {
+		return s.run.SendValue(ctx, to, amount)
+	}); err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	s.ok(w)
+}

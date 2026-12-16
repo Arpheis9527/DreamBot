@@ -623,7 +623,7 @@ function actionSelection(play = false) {
   return rows.map((r) => r.who);
 }
 
-let tab = INITIAL_TAB === "setup" || INITIAL_TAB === "play"
+let tab = INITIAL_TAB === "setup" || INITIAL_TAB === "play" || INITIAL_TAB === "server"
   ? INITIAL_TAB
   : (localStorage.getItem("squad.tab") || "play");
 
@@ -667,6 +667,14 @@ function showTab(which) {
   localStorage.setItem("squad.tab", which);
   $("tab-play").hidden = which !== "play";
   $("tab-setup").hidden = which !== "setup";
+  if ($("tab-server")) $("tab-server").hidden = which !== "server";
+  if (which === "server") {
+    const f = $("serverFrame");
+    if (f && !f.dataset.loaded) {
+      f.dataset.loaded = "1";
+      f.src = "/server-panel.html?t=" + encodeURIComponent(TOKEN);
+    }
+  }
   if (which === "setup") { loadMentors(); ensureChampCounts().catch(() => {}); }
   document
     .querySelectorAll(".tab")
@@ -2702,7 +2710,7 @@ async function tick() {
       return;
     }
     setLockMode(false);
-    if (V && !V.hasVault) { loadGroups(); showTab("setup"); return; }
+    if (V && !V.hasVault) { loadGroups(); if (tab !== "server") showTab("setup"); return; }
     if (acting) { renderLog(); return; }
     render();
     loadGroups();
@@ -2717,11 +2725,16 @@ async function tick() {
 
 window.addEventListener("load", async () => {
   if (lockScreen) { lockScreen.hidden = false; }
+  const lpb = $("lockPanelBtn");
+  if (lpb) lpb.addEventListener("click", (e) => {
+    e.preventDefault();
+    location.href = "/server-panel.html?t=" + encodeURIComponent(TOKEN);
+  });
   wire();
   wireDerivation();
   showTab(tab);
   await tick();
-  if (V?.locked || !V?.hasVault) showTab("setup");
+  if ((V?.locked || !V?.hasVault) && tab !== "server") showTab("setup");
   async function poll() {
     if (!document.hidden) await tick();
     if (!document.hidden) refreshBindWarn();

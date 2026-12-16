@@ -13,7 +13,7 @@ import (
 const mainnetChainID int64 = 137
 
 // appVersion 显示在界面上，方便确认跑的哪一版。
-const appVersion = "v2.0.9"
+const appVersion = "v2.1.0"
 
 var Mainnet = &Network{
 	Label:    "Polygon 主网",

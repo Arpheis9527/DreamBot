@@ -85,6 +85,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/group/rename", s.guard(s.handleGroupRename, true))
 	mux.HandleFunc("/api/group/set-master", s.guard(s.handleSetMaster, true))
 	mux.HandleFunc("/api/vault/reload", s.guard(s.handleVaultReload, true))
+	// 服务器版操作面板
+	mux.HandleFunc("/api/server/state", s.guard(s.handlePanelState, false))
+	mux.HandleFunc("/api/server/save", s.guard(s.handlePanelSave, true))
+	mux.HandleFunc("/api/server/key", s.guard(s.handlePanelKey, false))
+	mux.HandleFunc("/api/server/group", s.guard(s.handlePanelGroup, true))
+	mux.HandleFunc("/api/server/verify", s.guard(s.handlePanelVerify, true))
+	mux.HandleFunc("/api/server/deploy", s.guard(s.handlePanelDeploy, true))
+	mux.HandleFunc("/api/server/action", s.guard(s.handlePanelAction, true))
+	mux.HandleFunc("/api/server/open-url", s.guard(s.handlePanelOpenURL, true))
+	mux.HandleFunc("/api/server/open-docs", s.guard(s.handlePanelOpenDocs, true))
 	mux.HandleFunc("/api/", http.NotFound)
 	mux.HandleFunc("/api/mandates/gather", s.guard(s.handleGatherMandates, true))
 	mux.HandleFunc("/api/mandates/claim", s.guard(s.handleClaimMandates, true))
@@ -118,6 +128,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/delegate/revoke", s.guard(s.handleRevokeDelegation, true))
 	mux.HandleFunc("/api/roster/add", s.guard(s.handleRosterAdd, true))
 	mux.HandleFunc("/api/send", s.guard(s.handleSend, true))
+	mux.HandleFunc("/api/send-value", s.guard(s.handleSendValue, true))
 	mux.HandleFunc("/api/roster/remove", s.guard(s.handleRosterRemove, true))
 	mux.HandleFunc("/api/prepare", s.guard(s.handlePrepare, true))
 	mux.HandleFunc("/api/play", s.guard(s.handlePlay, true))
@@ -138,7 +149,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/batch/harvest", s.guard(s.handleBatchHarvest, true))
 	mux.Handle("/", uiHandler())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		// frame-ancestors 'self'：服务器版面板通过同源 iframe 嵌入（/server-panel.html），
+		// 只放宽到同源，仍禁止第三方站点嵌套本页面。其它 CSP 保持不变。
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
@@ -158,8 +171,8 @@ func (s *Server) guard(h http.HandlerFunc, write bool) http.HandlerFunc {
 			return
 		}
 
-		if !localHost(r.Host) {
-			s.fail(w, 403, fmt.Errorf("只接受本机访问，收到的 Host 是 %q", r.Host))
+		if !s.hostTrusted(r.Host) {
+			s.fail(w, 403, fmt.Errorf("只接受本机访问，收到的 Host 是 %q（如通过域名反代访问，请在服务器环境变量 DREAMBOT_PUBLIC_HOSTS 里填上该域名）", r.Host))
 			return
 		}
 
@@ -177,14 +190,36 @@ func (s *Server) guard(h http.HandlerFunc, write bool) http.HandlerFunc {
 }
 
 func localHost(host string) bool {
-	h := host
-	if i := strings.LastIndex(host, ":"); i >= 0 && !strings.Contains(host[i:], "]") {
-		h = host[:i]
-	}
-	h = strings.Trim(h, "[]")
+	h := stripHostPort(host)
 	switch h {
 	case "127.0.0.1", "localhost", "::1", "":
 		return true
+	}
+	return false
+}
+
+func stripHostPort(host string) string {
+	h := strings.TrimSpace(host)
+	if i := strings.LastIndex(h, ":"); i >= 0 && !strings.Contains(h[i:], "]") {
+		h = h[:i]
+	}
+	h = strings.Trim(h, "[]")
+	return strings.ToLower(h)
+}
+
+// hostTrusted：本机地址，或环境变量 DREAMBOT_PUBLIC_HOSTS 里配置的反代域名（逗号分隔）。
+func (s *Server) hostTrusted(host string) bool {
+	if localHost(host) {
+		return true
+	}
+	h := stripHostPort(host)
+	if h == "" {
+		return false
+	}
+	for _, item := range strings.Split(os.Getenv("DREAMBOT_PUBLIC_HOSTS"), ",") {
+		if strings.EqualFold(stripHostPort(item), h) {
+			return true
+		}
 	}
 	return false
 }
@@ -194,7 +229,14 @@ func (s *Server) sameOrigin(origin, host string) bool {
 	if err != nil {
 		return false
 	}
-	return u.Scheme == "http" && u.Host == host && u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == ""
+	if u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	schemeOK := u.Scheme == "http" || (u.Scheme == "https" && !localHost(host))
+	if !schemeOK {
+		return false
+	}
+	return strings.EqualFold(u.Host, host)
 }
 
 func (s *Server) writeJSON(w http.ResponseWriter, code int, v any) {

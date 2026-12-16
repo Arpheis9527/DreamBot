@@ -39,11 +39,21 @@ type Progress struct {
 }
 
 type Batch struct {
-	mu     sync.Mutex
-	run    *Runner
-	st     *State
-	cancel context.CancelFunc
-	prog   Progress
+	mu         sync.Mutex
+	run        *Runner
+	st         *State
+	cancel     context.CancelFunc
+	prog       Progress
+	harvestReq bool
+}
+
+// takeHarvestReq 取出"批量进行中有人点了归集"的排队请求。
+func (b *Batch) takeHarvestReq() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	req := b.harvestReq
+	b.harvestReq = false
+	return req
 }
 
 func NewBatch(r *Runner, st *State) *Batch {
@@ -258,6 +268,24 @@ func (b *Batch) loop(ctx context.Context, p Plan) {
 		b.st.Logf("bad", "%v", err)
 		return
 	}
+	// 主号 POL 保底：别把 gas 烧到 0，否则以后连"撤委托/转币"都做不了（今天钱总3组新就是这么锁死的）
+	if pbal, perr := b.run.chain.nativeBalance(ctx, master.Address); perr == nil && pbal != nil {
+		gp := b.run.chain.GasPrice()
+		if gp == nil || gp.Sign() <= 0 {
+			gp = big.NewInt(36_000_000_000)
+		}
+		reserve := new(big.Int).Mul(gp, big.NewInt(600_000))
+		if floor := big.NewInt(300_000_000_000_000_000); reserve.Cmp(floor) < 0 {
+			reserve = floor
+		}
+		if pbal.Cmp(reserve) < 0 {
+			b.st.Logf("warn", "主号 POL 只剩 %s，低于保底 %s（留给撤委托/转币用），本批停止；等归集或互借 POL 后再打", fmtUnits(pbal), fmtUnits(reserve))
+			b.set(func(pr *Progress) {
+				pr.Reason = "主号 POL 低于保底，先停着"
+			})
+			return
+		}
+	}
 	current, err := sq.arenaProgress(ctx, arena, who, true)
 	if err != nil {
 		b.st.Logf("bad", "读取场次失败：%v", err)
@@ -311,6 +339,22 @@ func (b *Batch) loop(ctx context.Context, p Plan) {
 		if current.Day != day {
 			b.st.Logf("warn", "已跨游戏日，请按新一天场次重新开跑")
 			return
+		}
+		// 批量中点了"一键归集"：立即把已打满的号收上来
+		if b.takeHarvestReq() {
+			done := make([]common.Address, 0, len(who))
+			for _, a := range who {
+				if current.Players[a].Matches >= uint64(MaxMatchesPerDay) {
+					done = append(done, a)
+				}
+			}
+			if len(done) > 0 {
+				if herr := b.harvest(ctx, done); herr == nil {
+					b.st.Logf("", "已按排队请求归集打满的 %d 个号（钱留给没打满的号）", len(done))
+				}
+			} else {
+				b.st.Logf("", "归集排队：目前还没有打满的号可收")
+			}
 		}
 		eligible, remaining, reason := readyPlayers(current, who, goals, p.Rounds == 1 && !together)
 		completed := p.Rounds
@@ -602,8 +646,12 @@ func (b *Batch) HarvestNow(who []common.Address) error {
 	}
 	b.mu.Lock()
 	if b.prog.Running {
+		// 批量进行中不能另起归集交易（会抢 nonce），改为排队：
+		// 当前批量下一步会自动把「已打满」的号归集上来，钱留给没打满的号。
+		b.harvestReq = true
 		b.mu.Unlock()
-		return fmt.Errorf("正在打，等它跑完或者按停止")
+		b.st.Logf("", "已排队归集：当前批量会在下一步收走已打满的号")
+		return nil
 	}
 	if !b.st.TryBusy("批量运行") {
 		b.mu.Unlock()

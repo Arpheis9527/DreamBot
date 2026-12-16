@@ -27,6 +27,7 @@
         </div>
         
         <p id="lockErr" class="lock-err" role="status" aria-live="polite"></p>
+        <p style="margin:10px 0 0"><a href="#" id="lockPanelBtn" style="color:#c8ff45;font-size:13px;font-weight:600">服务器版操作面板 →（本地未解锁也能进）</a></p>
         <p class="lock-foot"><span id="lockVer">v—</span> · 密钥只保存在本机，密码不落盘</p>
       </div>
     </div>
@@ -70,6 +71,7 @@
         <div class="tabs">
           <button class="tab on" data-tab="play">开始</button>
           <button class="tab" data-tab="setup">设置</button>
+          <button class="tab" data-tab="server">服务器</button>
         </div>
         <span id="systemIdentity" class="chip">本地系统</span>
         <span id="net" class="chip">··</span>
@@ -314,6 +316,9 @@
           </div>
         </div>
 
+        <div id="tab-server" hidden>
+          <iframe id="serverFrame" title="服务器版操作面板" style="width:100%;height:calc(100vh - 118px);min-height:620px;border:0;display:block;background:#06080b;border-radius:8px"></iframe>
+        </div>
         <div id="tab-setup" hidden>
         <nav class=sec-nav aria-label=设置分区>
           <a href=#secImport>导入账号</a>

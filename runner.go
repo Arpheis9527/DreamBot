@@ -403,6 +403,22 @@ func (r *Runner) Delegate(ctx context.Context, who []common.Address) error {
 	if err != nil {
 		return err
 	}
+	// 委托交易按当前 gasPrice 动态估算（gas 高时一笔能到好几个 POL）；不够别硬发，免得发到一半报 insufficient funds
+	if bal, berr := r.chain.nativeBalance(ctx, master.Address); berr == nil && bal != nil {
+		gp := r.chain.GasPrice()
+		if gp == nil || gp.Sign() <= 0 {
+			gp = big.NewInt(36_000_000_000)
+		}
+		need := new(big.Int).Mul(gp, big.NewInt(15_000_000)) // 整组委托约 1500 万 gas
+		if floor := big.NewInt(600_000_000_000_000_000); need.Cmp(floor) < 0 {
+			need = floor
+		}
+		// 再留一份保底，保证委托后还够撤委托/转币
+		need.Add(need, new(big.Int).Mul(gp, big.NewInt(600_000)))
+		if bal.Cmp(need) < 0 {
+			return fmt.Errorf("主号 POL 不足：只剩 %s POL，按当前 gas（%.0f gwei）委托大约需要 %s POL，请先补 POL 或从别的钱总组借 gas 再委托", fmtUnits(bal), float64(gp.Int64())/1e9, fmtUnits(need))
+		}
+	}
 	cfg := r.Config()
 
 	seats := []*Seat{master}
@@ -710,7 +726,9 @@ func (r *Runner) SweepGas(ctx context.Context, who []common.Address) error {
 	// 合约没有 receive/fallback，交易会回滚（白烧 gas、钱不动）。
 	// 这种情况直接放弃并说明原因；删号时允许小额 POL 直接删。
 	if code, err := r.chain.hasCode(ctx, master.Address); err == nil && code {
-		return fmt.Errorf("主号已委托到合约，无法直接接收原生 POL（会回滚）；POL 会留在小号里，删号时按小额灰尘放行")
+		if !r.chain.canReceiveNative(ctx, master.Address) {
+			return fmt.Errorf("主号已委托到旧版合约，收不了原生 POL（会回滚）；新版合约已加 receive()，部署新版并重新委托后就能正常收；POL 会留在小号里，删号时按小额灰尘放行")
+		}
 	}
 	// 本链合约的 sweepGas/sweepGasSome 是空实现：Polygon 的 gas 是原生 POL，
 	// 所以这里逐个账号把“余额 - 21000*gasPrice”直接转给主号，转完余额刚好为 0。
@@ -861,12 +879,20 @@ func short2(h common.Hash) string {
 func (r *Runner) pollEvery(ctx context.Context, d time.Duration) {
 	t := time.NewTicker(d)
 	defer t.Stop()
+	var lastConnWarn time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if r.ks.Locked() || r.Squad() == nil {
+			if r.ks.Locked() {
+				continue
+			}
+			if r.Squad() == nil {
+				if time.Since(lastConnWarn) >= time.Minute {
+					lastConnWarn = time.Now()
+					r.st.Logf("warn", "刷新跳过：还没连上合约（主号可能未委托，或合约地址不对）")
+				}
 				continue
 			}
 			rctx, finish := r.st.beginIdleRead(ctx)

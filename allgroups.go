@@ -1156,6 +1156,103 @@ func (s *Server) shareFunds(ctx context.Context, names []string, self, password 
 			s.st.Logf("warn", "[资金] %s 还差 %s fLGNS，其他组也没余量了", name, fmtUnits(need))
 		}
 	}
+	// —— POL（gas）互助：钱总三组之间互相借，孙总1组隔离不参与 ——
+	// 注意：主号已委托到合约时收不了原生 POL（会回滚），所以只给"未委托"的主号补。
+	type polInfo struct {
+		name  string
+		addr  common.Address
+		bal   *big.Int
+		deleg bool
+	}
+	var pols []polInfo
+	for _, n := range names {
+		rd := ready[n]
+		if rd == nil || rd.master == (common.Address{}) || fundIsolated(n) {
+			continue
+		}
+		bctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		b, berr := s.chain.nativeBalance(bctx, rd.master)
+		code, cerr := s.chain.CodeAt(bctx, rd.master)
+		cancel()
+		if berr != nil || b == nil {
+			s.st.Logf("warn", "[资金] 读 %s 主号 POL 失败：%v", n, berr)
+			continue
+		}
+		pols = append(pols, polInfo{name: n, addr: rd.master, bal: b, deleg: cerr == nil && len(code) > 0})
+	}
+	gp := s.chain.GasPrice()
+	if gp == nil || gp.Sign() <= 0 {
+		gp = big.NewInt(36_000_000_000)
+	}
+	// 每个主号留保底：0.3 POL 或 60 万 gas，保证以后还能撤委托/转币
+	reserve := new(big.Int).Mul(gp, big.NewInt(600_000))
+	if floor := big.NewInt(300_000_000_000_000_000); reserve.Cmp(floor) < 0 {
+		reserve = floor
+	}
+	// 一个主号想继续打，至少要有 2 POL 或 300 万 gas 的周转
+	want := new(big.Int).Mul(gp, big.NewInt(3_000_000))
+	if floor := big.NewInt(2_000_000_000_000_000_000); want.Cmp(floor) < 0 {
+		want = floor
+	}
+	for i := range pols {
+		rec := &pols[i]
+		if rec.bal.Cmp(want) >= 0 {
+			continue
+		}
+		if rec.deleg {
+			// 新版 Squad 加了 receive()：委托状态下也能直接收 POL；旧版合约没有 receive 会回滚
+			if !s.chain.canReceiveNative(ctx, rec.addr) {
+				s.st.Logf("warn", "[资金] %s 主号 POL 只有 %s，已委托的旧版合约收不了 POL（先部署新版/撤委托才能补）", rec.name, fmtUnits(rec.bal))
+				continue
+			}
+		}
+		gap := new(big.Int).Sub(want, rec.bal)
+		// 从 POL 最富余的组借
+		donor := -1
+		var best *big.Int
+		for j := range pols {
+			if j == i {
+				continue
+			}
+			avail := new(big.Int).Sub(pols[j].bal, reserve)
+			if avail.Sign() <= 0 {
+				continue
+			}
+			if best == nil || avail.Cmp(best) > 0 {
+				best = avail
+				donor = j
+			}
+		}
+		if donor < 0 {
+			s.st.Logf("warn", "[资金] %s 主号 POL 只有 %s，其他组也没有余量", rec.name, fmtUnits(rec.bal))
+			continue
+		}
+		amt := gap
+		if amt.Cmp(best) > 0 {
+			amt = best
+		}
+		if err := s.sendPolFrom(ctx, pols[donor].name, self, rec.addr, amt, password); err != nil {
+			s.st.Logf("warn", "[资金] %s → %s 借 %s POL 失败：%v", pols[donor].name, rec.name, fmtUnits(amt), err)
+			continue
+		}
+		pols[donor].bal = new(big.Int).Sub(pols[donor].bal, amt)
+		rec.bal = new(big.Int).Add(rec.bal, amt)
+		s.st.Logf("ok", "[资金] %s → %s 借到 %s POL（gas 互助）", pols[donor].name, rec.name, fmtUnits(amt))
+	}
+}
+
+// sendPolFrom 让某个组的主号把 POL 转给另一个组的主号（只用于还没委托的主号）。
+func (s *Server) sendPolFrom(ctx context.Context, donor, self string, to common.Address, amount *big.Int, password string) error {
+	if donor == self {
+		return s.run.SendValue(ctx, to, amount)
+	}
+	c := s.ag.child(donor)
+	if c == nil {
+		return fmt.Errorf("没有这个组的实例")
+	}
+	return s.callRetry(ctx, c, "/api/send-value", "转 POL", map[string]any{
+		"to": to.Hex(), "amount": fmtUnits(amount), "password": password,
+	})
 }
 
 // sendFrom 让某个组的主号把 fLGNS 转给另一个组的主号。
@@ -1397,9 +1494,63 @@ func groupIsPaused(root, name string) bool {
 	return v.Paused
 }
 
+
+// usableGroups 过滤出能参加「一键全组」的组：
+//   - 必须已经设主号 + 连上合约（一野 1/2/3 组这种没配置的跳过，别让全组直接失败）
+//   - 同一个主号只保留设置最新的那个组（避免 钱总2组 / 钱总2组新 同主号重复跑）
+func usableGroups(root string, names []string) (ok []string, skipped []string) {
+	type info struct {
+		master string
+		at     time.Time
+	}
+	winners := map[string]string{}
+	infos := map[string]info{}
+	for _, n := range names {
+		raw, err := os.ReadFile(filepath.Join(root, n, "keys.json.settings.json"))
+		if err != nil {
+			skipped = append(skipped, n+"(没设置)")
+			continue
+		}
+		var st struct {
+			Master   string `json:"master"`
+			Contract string `json:"contract"`
+		}
+		if json.Unmarshal(raw, &st) != nil || strings.TrimSpace(st.Master) == "" || strings.TrimSpace(st.Contract) == "" {
+			skipped = append(skipped, n+"(没主号/合约)")
+			continue
+		}
+		m := strings.ToLower(strings.TrimSpace(st.Master))
+		mi := info{master: m}
+		if fi, err := os.Stat(filepath.Join(root, n, "keys.json.settings.json")); err == nil {
+			mi.at = fi.ModTime()
+		}
+		infos[n] = mi
+		if prev, dup := winners[m]; dup {
+			if mi.at.After(infos[prev].at) {
+				winners[m] = n
+			}
+		} else {
+			winners[m] = n
+		}
+	}
+	for _, n := range names {
+		mi, has := infos[n]
+		if !has {
+			continue
+		}
+		if winners[mi.master] == n {
+			ok = append(ok, n)
+		} else {
+			skipped = append(skipped, n+"(与"+winners[mi.master]+"同主号)")
+		}
+	}
+	return ok, skipped
+}
+
 func (s *Server) handleAllGroups(w http.ResponseWriter, r *http.Request) {
 	root := s.groupRoot()
 	names := listGroups(root)
+	usable, skippedUnready := usableGroups(root, names)
 	running, runs := s.ag.snapshot()
 	self := s.currentGroup()
 	var paused []string
@@ -1409,7 +1560,8 @@ func (s *Server) handleAllGroups(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.writeJSON(w, 200, map[string]any{
-		"groups":  names,
+		"groups":  usable,
+		"skipped": skippedUnready,
 		"self":    self,
 		"running": running,
 		"runs":    runs,
@@ -1456,8 +1608,13 @@ func (s *Server) handleAllGroupsStart(w http.ResponseWriter, r *http.Request) {
 	if len(skippedPaused) > 0 {
 		s.st.Logf("warn", "跳过已暂停参赛的组：%s", strings.Join(skippedPaused, "、"))
 	}
+	usable, skippedUnready := usableGroups(root, names)
+	if len(skippedUnready) > 0 {
+		s.st.Logf("warn", "跳过不能参加全组的组：%s", strings.Join(skippedUnready, "、"))
+	}
+	names = usable
 	if len(names) == 0 {
-		s.fail(w, 400, fmt.Errorf("选中的组都已暂停参赛（只监控）"))
+		s.fail(w, 400, fmt.Errorf("选中的组都不能参加全组（没设主号/合约，或都已暂停）"))
 		return
 	}
 	s.ag.mu.Lock()

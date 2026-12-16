@@ -247,7 +247,9 @@ func main() {
 	log.Printf("  密钥文件  %s%s", *keyfile, existsNote(ks.Exists()))
 	log.Printf("  环境      %s · chainId %d", Mainnet.Label, mainnetChainID)
 	url := "http://" + ln.Addr().String() + "/?t=" + srv.Token()
-	if noOpen || term.IsTerminal(int(os.Stderr.Fd())) {
+	// 服务器模式不打印含访问令牌的完整 URL（journald 日志可能被面板/运维工具读取）；
+	// 桌面模式的分享提示保持原样。
+	if !*serverMode && (noOpen || term.IsTerminal(int(os.Stderr.Fd()))) {
 		log.Printf("  分享启动日志或截图前，请遮住完整登录链接（含访问令牌）：\n    %s", url)
 	}
 	if exe, err := os.Executable(); err == nil && !*serverMode {

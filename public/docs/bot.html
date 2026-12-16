@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>创建 Bot 教程 · DreamBot v2.1.0</title>
+<style>
+:root{
+  --bg:#f2f5f8; --card:#ffffff; --ink:#1d2939; --muted:#5b6b82; --faint:#8a97a8;
+  --brand:#1f5fa8; --brand-2:#0e7490; --brand-dark:#12324f; --lime:#c8ff45;
+  --line:#e3e8ef; --soft:#f6f8fb; --code-bg:#0f1b2b; --code-ink:#e6edf6;
+  --tip:#0f766e; --tip-bg:#ecfdf5; --warn:#b45309; --warn-bg:#fff7ed;
+  --info:#1d4ed8; --info-bg:#eff6ff; --key:#3f6212; --key-bg:#f3f8ea;
+  --danger:#b91c1c; --danger-bg:#fef2f2;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  font-size:15.5px;line-height:1.82;
+}
+a{color:var(--brand);text-decoration:none;overflow-wrap:anywhere}
+a:hover{text-decoration:underline}
+.topbar{
+  position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);
+  border-bottom:1px solid var(--line);backdrop-filter:blur(8px);
+}
+.topbar-inner{max-width:1000px;margin:0 auto;padding:9px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-weight:800;color:var(--brand-dark);font-size:14px;letter-spacing:.02em;white-space:nowrap}
+.brand .ver{font-weight:500;color:var(--faint);font-size:12px;margin-left:4px}
+.docnav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;align-items:center}
+.docnav a{font-size:12.5px;color:var(--muted);padding:4px 9px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.docnav a:hover{background:var(--soft);border-color:var(--line);text-decoration:none;color:var(--ink)}
+.docnav a.on{color:var(--brand);border-color:#c9dcf3;background:#eef5ff;font-weight:600}
+.docnav a.toplink{color:var(--brand);border-color:var(--line)}
+.doc{max-width:1000px;margin:22px auto 42px;padding:0 20px}
+.hero{
+  background:linear-gradient(135deg,#0d2a45 0%,#123f63 55%,#0e5d70 100%);
+  color:#fff;border-radius:18px;padding:30px 34px 26px;box-shadow:0 14px 36px rgba(15,40,70,.16);
+}
+.badge{display:inline-block;font-size:11.5px;letter-spacing:.08em;font-weight:700;color:#c8ff45;border:1px solid rgba(200,255,69,.45);background:rgba(200,255,69,.08);padding:3px 10px;border-radius:999px}
+.hero h1{font-size:30px;line-height:1.28;margin:12px 0 8px;letter-spacing:.01em;font-weight:800}
+.hero .subtitle{margin:0;color:#d3e2f2;font-size:15px;line-height:1.65;max-width:760px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.chips span{font-size:12px;color:#e7f0fa;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:3px 9px;border-radius:999px}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px 10px;margin:18px 0 0;box-shadow:0 4px 18px rgba(15,40,70,.05)}
+.toc-title{font-size:12.5px;font-weight:800;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+.toc ol{margin:0;padding-left:0;list-style:none;columns:2;column-gap:34px}
+.toc li{break-inside:avoid;margin:3px 0;font-size:13.5px;line-height:1.6}
+.toc a{color:var(--ink)}
+.toc a:hover{color:var(--brand)}
+.content{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 34px 30px;margin-top:16px;box-shadow:0 4px 18px rgba(15,40,70,.05)}
+h2{font-size:21px;line-height:1.4;color:var(--brand-dark);margin:30px 0 10px;padding-top:8px;border-top:1px solid var(--line);scroll-margin-top:64px;display:flex;align-items:baseline;gap:10px}
+h2:first-child{border-top:0;margin-top:14px;padding-top:0}
+h2 .hup{margin-left:auto;font-size:11.5px;font-weight:500;color:var(--faint);white-space:nowrap;flex:none}
+h2 .hup:hover{color:var(--brand);text-decoration:none}
+h3{font-size:16.5px;line-height:1.5;color:#163b5c;margin:22px 0 8px;scroll-margin-top:64px}
+h4{font-size:14.5px;margin:16px 0 6px;color:#24425f}
+p{margin:9px 0}
+ul,ol{margin:8px 0 10px;padding-left:24px}
+li{margin:5px 0}
+li::marker{color:var(--brand)}
+strong{color:#102338;font-weight:700}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:.9em;background:#eef2f7;color:#123a5c;border:1px solid #e0e7f0;border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.callout{border-radius:12px;border:1px solid;padding:11px 14px 8px;margin:14px 0;font-size:14.5px}
+.callout-title{font-weight:800;font-size:13px;letter-spacing:.04em;margin-bottom:2px}
+.callout p{margin:5px 0 6px}
+.callout p.cb{padding-left:1.05em;text-indent:-1.05em;margin:3px 0}
+.callout.tip{background:var(--tip-bg);border-color:#bfe8dc;color:#134e4a}
+.callout.tip .callout-title{color:var(--tip)}
+.callout.warn{background:var(--warn-bg);border-color:#f6d8b8;color:#7c3a06}
+.callout.warn .callout-title{color:var(--warn)}
+.callout.info{background:var(--info-bg);border-color:#c9dcfb;color:#1e3a8a}
+.callout.info .callout-title{color:var(--info)}
+.callout.key{background:var(--key-bg);border-color:#d6e6c5;color:#365314}
+.callout.key .callout-title{color:var(--key)}
+.callout.danger{background:var(--danger-bg);border-color:#f3c6c6;color:#7f1d1d}
+.callout.danger .callout-title{color:var(--danger)}
+.codeblock{background:var(--code-bg);border-radius:12px;overflow:hidden;margin:12px 0;border:1px solid #1d2d42}
+.codebar{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8fa3bb;padding:6px 14px;background:#0a1420;border-bottom:1px solid #1b2b40;font-family:ui-monospace,Consolas,monospace}
+.codeblock pre{margin:0;padding:12px 14px;overflow-x:auto;color:var(--code-ink);font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:12.8px;line-height:1.65;tab-size:2}
+.codeblock code{background:none;border:0;padding:0;color:inherit;font-size:inherit;overflow-wrap:normal;white-space:pre}
+.table-wrap{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13.8px;line-height:1.65;background:#fff}
+th,td{padding:8px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+th:last-child,td:last-child{border-right:0}
+tr:last-child td{border-bottom:0}
+th{background:#eef4fb;color:#173f63;font-weight:700;white-space:nowrap}
+tbody tr:nth-child(even) td{background:#fafcfe}
+.sources{list-style:none;margin:8px 0 0;padding:0;counter-reset:src}
+.sources li{counter-increment:src;position:relative;padding:8px 0 8px 32px;border-bottom:1px dashed var(--line);font-size:13.5px;line-height:1.65}
+.sources li:last-child{border-bottom:0}
+.sources li::before{content:counter(src);position:absolute;left:0;top:9px;width:22px;height:22px;line-height:22px;text-align:center;background:#eef4fb;color:var(--brand);border-radius:50%;font-size:11.5px;font-weight:700}
+.src-label{font-weight:700;color:#182c42}
+.src-url{display:inline-block;word-break:break-all;font-family:ui-monospace,Consolas,monospace;font-size:12.3px;margin:2px 0;line-height:1.55}
+.src-note{display:block;color:var(--muted);font-size:12.3px;margin-top:2px}
+.docfoot{margin-top:18px;color:var(--faint);font-size:12.3px;line-height:1.7;text-align:center;padding:0 10px}
+.docfoot a{color:var(--muted)}
+.backtop{
+  position:fixed;right:18px;bottom:18px;z-index:30;background:var(--brand);color:#fff;
+  font-size:12.5px;font-weight:700;padding:8px 13px;border-radius:999px;
+  box-shadow:0 6px 18px rgba(20,60,100,.28);text-decoration:none;
+}
+.backtop:hover{background:var(--brand-dark);text-decoration:none}
+@media (max-width:760px){
+  body{font-size:15px}
+  .doc{padding:0 12px;margin-top:12px}
+  .hero{padding:22px 18px 20px;border-radius:14px}
+  .hero h1{font-size:24px}
+  .hero .subtitle{font-size:14px}
+  .toc ol{columns:1}
+  .content{padding:4px 16px 22px;border-radius:14px}
+  h2{font-size:19px;margin-top:24px}
+  h2 .hup{display:none}
+  h3{font-size:15.5px}
+  .topbar-inner{padding:8px 12px;gap:6px}
+  .brand{flex:0 0 100%}
+  .docnav{margin-left:0;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
+  .docnav a{font-size:12px}
+  .table-wrap{margin-left:-2px;margin-right:-2px}
+  table{font-size:13px;min-width:560px}
+  .backtop{right:10px;bottom:10px;padding:7px 11px;font-size:12px}
+  .sources li{padding-left:28px}
+}
+@media print{
+  html{scroll-behavior:auto}
+  body{background:#fff;font-size:10.5pt;line-height:1.65}
+  .topbar,.backtop,h2 .hup{display:none !important}
+  .doc{max-width:none;margin:0;padding:0}
+  .hero{background:#fff;color:#000;border:1px solid #c9d2dd;box-shadow:none;border-radius:0;padding:16px 0 12px}
+  .hero .badge{color:#1f5fa8;border-color:#9bb9dc;background:#fff}
+  .hero .subtitle{color:#333}
+  .chips span{color:#333;background:#fff;border-color:#c9d2dd}
+  .toc,.content{box-shadow:none;border:0;border-radius:0;padding:0;margin:10px 0 0}
+  .toc{page-break-after:always}
+  .content{padding-top:0}
+  h2{page-break-after:avoid;border-top:1px solid #c9d2dd}
+  h3,h4{page-break-after:avoid}
+  .callout,.codeblock,table,li{page-break-inside:avoid}
+  .codeblock{background:#f6f8fb;border-color:#c9d2dd}
+  .codebar{background:#eef2f7;color:#445;border-color:#c9d2dd}
+  .codeblock pre{color:#111;font-size:9pt}
+  .codeblock code{color:#111}
+  article a[href^="http"]:not(.src-url)::after{content:" (" attr(href) ")";font-size:85%;color:#475569;word-break:break-all}
+  .callout{color:#111}
+}
+</style>
+</head>
+<body id="top">
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="brand">DreamBot<span class="ver">v2.1.0 · 教程文档</span></span>
+    <nav class="docnav" aria-label="文档导航"><a href="bot.html" class="on">创建 Bot 教程</a><a href="domain.html">域名与代理教程</a><a href="server-guide.html">服务器版上手指南</a><a href="#top" class="toplink">↑ 返回顶部</a></nav>
+  </div>
+</header>
+<main class="doc">
+  <header class="hero">
+    <div class="badge">DreamBot v2.1.0 · 教程 01</div>
+    <h1>创建 Bot 教程</h1>
+    <p class="subtitle">DeBox / Telegram 机器人创建、拉群、取群 ID 与 Chat ID，附其他主流平台简述</p>
+    <div class="chips"><span>适用版本：DreamBot v2.1.0（服务器版操作面板）</span><span>整理日期：2026-12-16</span><span>配套文档：《域名与代理教程》《服务器版上手指南》</span></div>
+  </header>
+  <nav class="toc" aria-label="本文目录">
+    <div class="toc-title">本文目录</div>
+    <ol><li><a href="#sec-3">一、先选平台：DeBox 还是 Telegram</a></li><li><a href="#sec-6">二、DeBox 创建机器人与拉群（官方流程）</a></li><li><a href="#sec-38">三、Telegram 创建机器人与拉群</a></li><li><a href="#sec-54">四、其他主流平台（简述）</a></li><li><a href="#sec-65">五、把凭证填进 DreamBot 面板</a></li><li><a href="#sec-70">六、原文链接与获取日期</a></li></ol>
+  </nav>
+  <article class="content">
+    <div class="callout info"><div class="callout-title">这份教程解决什么问题</div><p>在 DreamBot 的「服务器」面板里填好服务器和账户组后，第 5 区「自动推送」需要两样东西：<strong>DeBox 的 App Key（面板里叫 Bot Token）+ 群 ID（Group ID）</strong>，或 <strong>Telegram 的 Bot Token + Chat ID</strong>。本教程带你把机器人创建出来、拉进目标群，并拿到这两个值。只填一个平台也能工作；都不填则只打局、不推送通知。</p></div>
+    <div class="callout tip"><div class="callout-title">先记住三件事</div><p class="cb">• 面板里的 DeBox 字段叫 <strong>DeBox Bot Token（App Key）</strong> 和 <strong>DeBox 群 ID（Group ID）</strong>；不要填 App Secret，也不要填 Webhook Key。</p><p class="cb">• Telegram 群聊的 Chat ID 是<strong>负数</strong>（超级群常见 <code>-100</code> 开头），负号要一起复制。</p><p class="cb">• DreamBot 的内置推送是<strong>服务器主动发消息</strong>（任务开始 / 完成 / 异常的通知），不接收消息，所以<strong>不需要域名、不需要 Webhook</strong>；只做主动文字推送时，域名可以暂不注册。</p></div>
+    <h2 id="sec-1">一、先选平台：DeBox 还是 Telegram<a class="hup" href="#top">返回顶部 ↑</a></h2>
+    <div class="table-wrap"><table><thead><tr><th>平台</th><th>面板里填什么</th><th>从哪里拿</th><th>说明</th></tr></thead><tbody><tr><td>DeBox</td><td>DeBox Bot Token（App Key）、DeBox 群 ID（Group ID）</td><td>BotMother 创建 Bot；App Key 在 Bot 管理页；群 ID 从群分享链接取</td><td>群内推送，官方文档最完整；推荐</td></tr><tr><td>Telegram</td><td>Telegram Bot Token、Telegram Chat ID</td><td>@BotFather 创建 Bot；Chat ID 用 getUpdates 或辅助 Bot 获取</td><td>群聊 ID 为负数；服务器需能访问 api.telegram.org</td></tr><tr><td>飞书 / 钉钉 / 企业微信</td><td>当前面板未内置</td><td>各平台群机器人 Webhook</td><td>仅作扩展参考，见第四节</td></tr></tbody></table></div>
+    <p>两个平台可以同时填；某一边留空就跳过该平台。推送是服务器调用平台的「发送消息」接口，不是 Webhook 回调，因此不需要公网地址。<strong>只有当你以后要接收消息（Webhook）、给 DeBox 发图片（需要公网 HTTPS 图片地址）或做下载站/报表页时，才需要域名</strong>，见<a href="domain.html">《域名与代理教程》</a>。</p>
+    <h2 id="sec-2">二、DeBox 创建机器人与拉群（官方流程）<a class="hup" href="#top">返回顶部 ↑</a></h2>
+    <p>本节依据 DeBox 官方文档整理，抓取日期 2026-12-16，原文链接见文末。官方文档更新较快，界面以 DeBox App 实际显示为准。</p>
+    <h3>2.1 打开 BotMother</h3>
+    <ol><li class="d0">在 DeBox App 中按路径进入：<strong>朋友 → AI 助手 → BotMother → 聊天 → 左下角指令按钮</strong>。</li><li class="d0">也可以打开 BotMother 深链 <code>https://m.debox.pro/user/chat?id=u7ooqdjt&amp;start=</code>，或在 DeBox 中搜索地址 <code>0xda521900ac9dfeff8a8e692bb627ff8cd80a7b28</code>。</li><li class="d0">BotMother 常用指令：<code>/start</code> 查看说明和入口；<code>/newbot</code> 创建 Bot；<code>/mybots</code> 查看已创建的 Bot；<code>/cancel</code> 取消当前操作。</li></ol>
+    <h3>2.2 创建 Bot</h3>
+    <ol><li class="d0">在 BotMother 聊天里发送 <code>/newbot</code>。</li><li class="d0">按提示设置 Bot 的名称、头像和简介等基础信息，确认后完成创建。</li><li class="d0">发送 <code>/mybots</code> 打开 Bot 管理列表，进入刚创建的 Bot 管理页。</li></ol>
+    <div class="callout warn"><div class="callout-title">创建限制</div><p>每个 DeBox 账号最多创建 <strong>5 个</strong> Bot；<strong>已经创建的 Bot 目前不能删除</strong>。创建前先检查名称、头像和简介，避免建错。</p></div>
+    <h3>2.3 拿凭证：面板里的 App Key 填什么</h3>
+    <p>在 Bot 管理页可以看到 <strong>App Key</strong> 和 <strong>App Secret</strong>，它们与官方开发文档的对应关系是：</p>
+    <ul><li class="d0"><strong>App Key = 文档里的 API Key</strong>。调用 DeBox OpenAPI 时放在请求头 <code>X-API-KEY</code> 中。<strong>面板里的「DeBox Bot Token（App Key）」填它</strong>。</li><li class="d0"><strong>App Secret = 文档里的 API Secret</strong>。初始化官方 SDK、调用需要签名的接口（如付费发送 v2、能量查询）时使用；DreamBot 当前内置的免费发消息不需要它。</li><li class="d0">Webhook Key 是另一套凭证，只用于校验 DeBox 发给你的 Webhook 回调，<strong>不要</strong>填进 App Key。</li></ul>
+    <div class="callout danger"><div class="callout-title">凭证安全</div><p>App Key、App Secret、Webhook Key 都只能保存在可信的后端或环境变量中，不要写进浏览器代码、公开仓库、日志或截图。凭证泄露后，请立即在 Bot 管理页重置，并同步更新服务器配置。</p></div>
+    <h3>2.4 隐私设置与权限（拉群前先看）</h3>
+    <p>在 Bot 管理页可以设置隐私、权限和 Webhook：</p>
+    <ul><li class="d0"><strong>隐私设置 · 私信</strong>：我关注的人 / 所有人 / 朋友。若希望别人从 AI 助手找到 Bot 后能直接私聊，需要设为「所有人」。</li><li class="d0"><strong>隐私设置 · 群邀请</strong>：所有人 / 我关注的人。若希望任何人都能把 Bot 加进群，需要设为「所有人」；如果限制更严格，其他人邀请时仍会按普通规则校验，可能加不进群。</li><li class="d0"><strong>权限申请</strong>（三项都需平台审核）：① 监听群消息——接收不带 <code>@Bot</code> 的普通群消息和群聊变体消息；② 订阅号——具备订阅号身份并群发粉丝消息；③ 发布机器人——让 Bot 显示在 AI 助手板块。</li></ul>
+    <div class="callout tip"><div class="callout-title">只推通知时的权限建议</div><p>DreamBot 只是调用接口往群里发消息，<strong>不需要接收群消息</strong>，所以通常不需要申请「监听群消息」；但 Bot 必须已经在目标群里。若你以后要让 Bot 响应群命令，再按官方说明申请权限。</p></div>
+    <h3>2.5 把 Bot 拉进群</h3>
+    <p>官方文档给出的主要路径是「发布机器人审核通过后，从群聊里添加」：</p>
+    <ol><li class="d0">在 Bot 管理页提交「发布机器人」权限申请。提交前按官方顺序准备：完成 Bot 开发和测试 → 准备一份介绍 Bot 使用方法的说明文件 → 在 DeBox App 内加入 <strong>OpenBOX Bot Release Review 群</strong>（<code>https://m.debox.pro/group?id=4geed9ux&amp;code=trxuvgm9</code>）并把说明文件发到群里 → 再回 Bot 管理页提交申请。</li><li class="d0">审核通过后，Bot 会显示在 AI 助手板块。打开目标群 → <strong>聊天设置 → AI 助手</strong> → 找到你的 Bot → 点击<strong>添加</strong>（已在群内的会显示「移除」）。</li><li class="d0">如果「群邀请」隐私范围不是「所有人」，建议先改为「所有人」，否则其他成员可能无法通过群聊 AI 助手添加它。</li></ol>
+    <div class="callout warn"><div class="callout-title">尚未发布 Bot 的情况</div><p>BotGuide 主要描述「发布后从群聊 AI 助手添加」的路径。若 Bot 尚未发布，可查看 Bot 管理页/主页是否有普通邀请入口；具体以 DeBox App 实际显示和官方文档为准。建议按官方流程申请发布后再加群。</p></div>
+    <h3>2.6 拿群 ID（Group ID / gid）</h3>
+    <p>DeBox 的群 ID 是 <code>gid</code>，不是数字，也不是邀请码。官方 FAQ 的获取方法：</p>
+    <ol><li class="d0">在 DeBox App 内进入目标群。</li><li class="d0">使用「分享 / 复制链接」。</li><li class="d0">链接里的 <code>id</code> 参数就是 <code>gid</code>。</li></ol>
+    <p>例如链接 <code>https://m.debox.pro/group?id=4geed9ux&amp;code=trxuvgm9</code> 中，<code>4geed9ux</code> 是 gid，<code>code=trxuvgm9</code> 是邀请码。常见的 gid 形如 <code>cc0onr82</code>；面板输入框的占位提示也是这个格式。</p>
+    <p><strong>填「DeBox 群 ID（Group ID）」时只填 gid</strong>：不要填群名称、群链接整串、邀请码 <code>code</code>，也不要把 <code>id=</code> 一起复制进去。</p>
+    <h3>2.7 发消息接口与注意事项</h3>
+    <p>官方免费发送接口（DreamBot 内置推送用的就是它）：</p>
+    <div class="codeblock"><div class="codebar">bash</div><pre><code>POST https://open.debox.pro/openapi/bot/sendMessage
+Content-Type: application/json
+X-API-KEY: &lt;Bot 的 App Key&gt;
+
+{
+  &quot;chat_id&quot;: &quot;cc0onr82&quot;,
+  &quot;chat_type&quot;: &quot;group&quot;,
+  &quot;content&quot;: &quot;DreamBot 通知：今日任务完成&quot;,
+  &quot;parse_mode&quot;: &quot;richtext&quot;
+}</code></pre></div>
+    <ul><li class="d0"><code>chat_id</code>：<code>chat_type=group</code> 时填<strong>群 gid</strong>；<code>chat_type=private</code> 时填目标用户的 <code>user_id</code>。</li><li class="d0"><code>content</code>：消息正文；文本类上限约 5000 字符；<code>parse_mode</code> 默认 <code>richtext</code>，可选 <code>text</code>、<code>Markdown</code>、<code>MarkdownV2</code>、<code>HTML</code>、<code>image</code>、<code>video</code>、<code>file</code>。</li><li class="d0">判断成功要看响应 JSON 的 <code>ok</code> / <code>success</code>，<strong>HTTP 200 也可能是业务失败</strong>（例如 Bot 未入群、群不存在、内容为空）。</li><li class="d0">限流：每秒 10 次；另外按 Bot 账号共享滚动 60 秒的发送额度——普通账号 5 条、Iron / 绿标 / Gold 账号 10 条。超限时返回 HTTP 200、<code>ok=false</code>，<code>message</code> 为 <code>The system is busy, please try again later!</code>，并按 <code>Retry-After</code> 等待重试。DreamBot 每天只在开始/完成/异常时发几条通知，通常不受影响；不建议用同一 Bot 高频刷消息或批量重试。</li></ul>
+    <div class="callout warn"><div class="callout-title">图片与链接的两个坑</div><p class="cb">• <strong>发图片</strong>：<code>parse_mode=image</code> 时 <code>content</code> 必须是<strong>公网可访问的图片 URL</strong>。Bot 在私聊和非管理员群发图需要达到 Lv.2；Bot 是该群管理员时可免除该群图片等级限制（<code>getMe</code> 可查 <code>level</code>）。如果只想收文字通知，不用管等级；如果以后要自动推收益表截图，需要额外准备公网图片地址和对应权限，见<a href="domain.html">《域名与代理教程》</a>。</p><p class="cb">• <strong>外部链接</strong>：DeBox 内置浏览器只支持 <code>https://</code>，<code>http://</code> 会被拦截；第三方 HTTPS 链接默认会显示「第三方网站」安全提示，把链接改成按钮也不会消除该提示。</p></div>
+    <h3>2.8 Webhook 与 Long Polling（只推通知可跳过）</h3>
+    <p>DeBox 的两种收消息模式<strong>严格互斥</strong>：在 BotMother 配置 Webhook URL 后，Webhook 是唯一有效的收消息链路，<code>getUpdates</code> 将收不到消息；要改回 Long Polling，必须先清空 Webhook 配置。</p>
+    <ul><li class="d0"><strong>DreamBot 主动推送只调用 <code>sendMessage</code>，不需要 Webhook，也不需要 Long Polling。</strong></li><li class="d0">以后若要接收消息或入群事件：Webhook 需准备公网、长期稳定的 <strong>HTTPS</strong> 回调地址，在 BotMother 填 <code>Webhook URL</code> + <code>Webhook Key</code>，并在服务端严格校验回调头 <code>X-API-KEY</code> 是否等于 <code>Webhook Key</code>；DeBox 以 POST + JSON 回调，HTTP 超时 5 秒、不跟随重定向，只有 2xx 算成功，失败不重试。Long Polling 则需确认未配 Webhook，再用 App Key / App Secret 初始化 SDK 并循环 <code>getUpdates</code>。</li><li class="d0">更多排障见官方 <a href="https://docs.debox.pro/APIQA" target="_blank" rel="noopener noreferrer">DeBox 开发者 FAQ</a> 与 <a href="https://docs.debox.pro/DeBoxQA" target="_blank" rel="noopener noreferrer">常见问题</a>。</li></ul>
+    <h2 id="sec-3">三、Telegram 创建机器人与拉群<a class="hup" href="#top">返回顶部 ↑</a></h2>
+    <div class="callout warn"><div class="callout-title">抓取说明</div><p>整理本文档时（2026-12-16）多次尝试抓取 <code>core.telegram.org</code> 官方页面均连接超时，未能读取原文。以下 BotFather 流程为 Telegram 官方 Bot API / BotFather 的通用流程（社区和大量官方教程一致），<strong>具体界面和提示语请以官方页面及 @BotFather 实际回复为准</strong>；原文链接见文末。</p></div>
+    <h3>3.1 通过 @BotFather 创建 Bot</h3>
+    <ol><li class="d0">在 Telegram 中搜索 <strong>@BotFather</strong>，确认是带官方认证标记的账号（不要点高仿号）；或直接打开 <code>https://t.me/BotFather</code>。</li><li class="d0">发送 <code>/newbot</code>。</li><li class="d0">按提示输入<strong>显示名称</strong>（用户看到的名称，可用中文）。</li><li class="d0">输入<strong>用户名</strong>：必须唯一，且以 <code>bot</code> 结尾；长度 5–32 个字符，只能包含拉丁字母、数字和下划线，不区分大小写。如果被占用，BotFather 会让你换一个。</li><li class="d0">创建成功后，BotFather 会返回一串 <strong>token</strong>（形如 <code>123456789:AAxxxxxxxxxxxxxxxx</code>）。这就是面板里的 <strong>Telegram Bot Token</strong>。请立刻保存好，不要发到群里或截图外传。</li></ol>
+    <p>常用 BotFather 指令：<code>/mybots</code> 管理 Bot；<code>/token</code> 重新查看 token；<code>/revoke</code> 重置 token（旧 token 立即失效）；<code>/setprivacy</code> 设置隐私模式；<code>/setjoingroups</code> 是否允许被拉进群；<code>/setcommands</code>、<code>/setdescription</code>、<code>/setuserpic</code> 设置菜单、简介和头像；<code>/deletebot</code> 删除 Bot。</p>
+    <h3>3.2 把 Bot 拉进群</h3>
+    <ul><li class="d0">群聊：打开目标群 → 群信息/群设置 → <strong>添加成员</strong> → 搜索 <code>@你的bot用户名</code> → 添加；也可以在 Bot 资料页选择加入群组。频道则通常需要把 Bot 加为管理员。</li><li class="d0">只推送通知时，Bot 在群里即可发消息，不需要读取群消息。若以后希望 Bot 能看到群里的普通消息（或作为管理员接收全部消息），可以在 BotFather 用 <code>/setprivacy</code> 关闭隐私模式，或把 Bot 设为群管理员。</li></ul>
+    <h3>3.3 拿群 Chat ID（官方接口法，推荐）</h3>
+    <ol><li class="d0">确认 Bot 已在目标群，并在群里发一条消息：例如 <code>@你的bot hello</code>，或 <code>/start@你的bot</code>；如果 Bot 开了隐私模式，可能只收得到带 <code>@</code> 或命令的消息，把 Bot 设为管理员最省事。</li><li class="d0">在浏览器打开 <code>https://api.telegram.org/bot&lt;你的TOKEN&gt;/getUpdates</code>。</li><li class="d0">在返回的 JSON 中找到对应消息的 <code>chat</code> 对象，读取 <code>id</code>。群聊的 <code>chat.type</code> 通常是 <code>group</code> 或 <code>supergroup</code>，ID 是<strong>负数</strong>（超级群一般以 <code>-100</code> 开头）；把负号和数字一起复制。</li><li class="d0">如果返回为空：确认 Bot 在群里、群里确实发过消息、且没有设置 Webhook（Webhook 与 getUpdates 冲突，必要时调用 <code>deleteWebhook</code> 或查看 Webhook 接收端日志），然后再试。</li></ol>
+    <p><strong>私聊 Chat ID</strong>：直接给 Bot 发 <code>/start</code>，用同样的 <code>getUpdates</code> 方法，<code>chat.id</code> 是一个正数（你的用户 ID）。面板若要推给个人，填这个正数。</p>
+    <h3>3.4 拿群 Chat ID（辅助 Bot 法）</h3>
+    <p>不想看 JSON 时，可用第三方辅助 Bot，例如 <strong>@userinfobot</strong>、<strong>@getidsbot</strong>、<strong>@RawDataBot</strong>：把它拉进目标群按提示获取群 ID，或把群消息转发给 @userinfobot 查看 chat 信息。它们是第三方工具；用完请移出群并注意隐私。公开群/频道可用 <code>getChat?chat_id=@群用户名</code> 查询；私有群仍建议用 <code>getUpdates</code>。<strong>面板的「Telegram Chat ID」只填数字（群聊带负号）</strong>，不要填 <code>@用户名</code> 或群链接。</p>
+    <h3>3.5 测试发送与 Webhook</h3>
+    <ul><li class="d0">测试：把 <code>chat_id</code> 和 <code>text</code> 换成你的值，请求 <code>https://api.telegram.org/bot&lt;TOKEN&gt;/sendMessage</code>（JSON 或 GET 参数均可），返回 <code>{"ok":true,...}</code> 即成功。例如：</li></ul>
+    <div class="codeblock"><div class="codebar">bash</div><pre><code>curl -sS &quot;https://api.telegram.org/bot&lt;你的TOKEN&gt;/sendMessage&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;chat_id&quot;:&quot;-1001234567890&quot;,&quot;text&quot;:&quot;DreamBot 测试消息&quot;}&#x27;</code></pre></div>
+    <ul><li class="d0">频率限制：Telegram Bot API 有发送频率限制（见官方 FAQ）；每天几条通知一般没问题，不要循环刷消息。</li><li class="d0">Webhook（可选）：以后若要接收消息，用 <code>setWebhook</code> 设置 HTTPS 公网回调（需域名 + 证书），可配 <code>secret_token</code> 校验；<strong>纯主动推送不需要 Webhook，也不需要域名</strong>。</li><li class="d0">网络：部分网络访问 Telegram 不稳定；中国大陆服务器需自行确认能访问 <code>api.telegram.org</code>，否则推送会超时失败。</li></ul>
+    <h2 id="sec-4">四、其他主流平台（简述）<a class="hup" href="#top">返回顶部 ↑</a></h2>
+    <p>下面三个是国内常见的「群机器人 / 自定义机器人」Webhook 模式；Discord 则是 Bot API 模式。<strong>DreamBot v2.1.0 面板目前只内置 DeBox 与 Telegram</strong>，这些平台供你扩展或自建转发时参考，界面以各平台官方文档为准。</p>
+    <h3>4.1 飞书自定义机器人</h3>
+    <ol><li class="d0">进入目标群 → 右上角「更多 / 设置」→ <strong>群机器人</strong> → 添加机器人 → <strong>自定义机器人</strong>。</li><li class="d0">设置名称、头像，按提示添加；复制生成的 <strong>Webhook 地址</strong>。</li><li class="d0">安全设置至少选择一种：自定义关键词、IP 白名单、签名校验（关键词类消息必须包含关键词）。</li><li class="d0">发送：向 Webhook 地址 POST JSON，例如 <code>{"msg_type":"text","content":{"text":"..."}}</code>；用签名校验时按官方文档计算 <code>timestamp</code> 和 <code>sign</code>。</li></ol>
+    <h3>4.2 钉钉自定义机器人</h3>
+    <ol><li class="d0">进入目标群 → 右上角群设置 → 群管理 → <strong>机器人</strong> → 添加机器人 → <strong>自定义机器人</strong>。</li><li class="d0">设置头像、名字，并配置安全设置：<strong>自定义关键词、加签、IP 地址（段）</strong> 至少一项；完成后复制 <strong>Webhook 地址</strong>。</li><li class="d0">发送：向 Webhook 地址 POST JSON，例如 <code>{"msgtype":"text","text":{"content":"..."}}</code>；消息文本需包含自定义关键词，使用加签时需按官方规则附带 <code>timestamp</code> 和 <code>sign</code>。</li></ol>
+    <h3>4.3 企业微信（群）机器人</h3>
+    <ol><li class="d0">进入目标群 → 群设置/更多 → <strong>群机器人</strong> → 添加机器人 → <strong>新创建一个机器人</strong>。</li><li class="d0">设置名称、头像，添加完成后复制 <strong>Webhook 地址</strong>。</li><li class="d0">发送：向 Webhook 地址 POST JSON，例如 <code>{"msgtype":"text","text":{"content":"..."}}</code>；也支持 markdown 等消息类型。Webhook 地址要保密，且有频率限制，具体以官方文档为准。</li></ol>
+    <h3>4.4 Discord（一句话版）</h3>
+    <p>登录 Discord Developer Portal → New Application → Bot → Add Bot / Reset Token 获取 Bot Token；在 OAuth2 URL Generator 勾选 <code>bot</code> 及所需权限，生成邀请链接把 Bot 拉进服务器；之后需运行常驻程序调用 Discord API（并配置 Intents）。它不像群机器人那样只靠一个 Webhook 地址，适合有开发能力的用户。</p>
+    <div class="callout key"><div class="callout-title">通用规律</div><p class="cb">• 国内「群机器人」大多是：群内添加机器人 → 复制 Webhook 地址 → POST JSON，重点注意<strong>关键词/加签/IP 安全设置</strong>和<strong>频率限制</strong>，Webhook 地址要保密。</p><p class="cb">• DeBox / Telegram 是 Bot API 模式：先创建 Bot 拿凭证，再把 Bot 拉进群，用「凭证 + 群 ID / Chat ID」调用发送接口；不配 Webhook 也可以主动推送。</p></div>
+    <h2 id="sec-5">五、把凭证填进 DreamBot 面板<a class="hup" href="#top">返回顶部 ↑</a></h2>
+    <ol><li class="d0">在 DreamBot 里打开「服务器」页（主界面「服务器」tab，或锁屏页的「服务器版操作面板 →（本地未解锁也能进）」）。</li><li class="d0">首次使用会进入设置向导；在第 5 区「自动推送（DeBox / Telegram，可选）」填写：</li></ol>
+    <ul><li class="d1"><strong>DeBox Bot Token（App Key）</strong>：填 BotMother 里的 <strong>App Key</strong>（API Key）；</li><li class="d1"><strong>DeBox 群 ID（Group ID）</strong>：填群 gid（如 <code>cc0onr82</code>）；</li><li class="d1"><strong>Telegram Bot Token</strong>：填 @BotFather 返回的 token；</li><li class="d1"><strong>Telegram Chat ID</strong>：填群聊负数 ID（如 <code>-1001234567890</code>）或私聊正数 ID。</li></ul>
+    <ol><li class="d0">只填一个平台也可以；<strong>Telegram 留空 = 跳过</strong>；两个都留空则不推送。填好后点「开始部署到服务器」，首次部署会把推送配置一起写入服务器；也可以先点「完成（跳过推送，稍后部署）」稍后再弄。</li><li class="d0"><strong>之后修改推送不必重新部署</strong>：在第 5 区或主界面顶部点「<strong>保存推送配置</strong>」，它会保存到本机并写入当前服务器。新布局写入 <code>/opt/dreambot/dreambot.env</code>，请再点服务器卡片「<strong>重启服务</strong>」使其生效（面板不会自动打断正在跑的任务）；旧布局写入 <code>/opt/dreambot/tg.env</code> 与 <code>/opt/dreambot/debox.env</code>，由报表脚本下次运行读取。只有改账户组、解锁密码、开跑时间或程序时，才需要重新打开向导或点「同步账户组与密码」。</li><li class="d0">想再次查看教程：向导第 5 区的「第一次使用，点击这里开始创建bot」按钮（打开 <code>/docs/bot.html</code>），或服务器列表下方「教程与帮助」里的链接（域名教程为 <code>/docs/domain.html</code>）。</li></ol>
+    <div class="callout warn"><div class="callout-title">泄露了怎么办</div><p>App Key / token 相当于「以你的 Bot 身份发消息」的权限。一旦泄露：DeBox 在 Bot 管理页重置凭证；Telegram 在 @BotFather 里用 <code>/revoke</code> 重置 token；然后立刻回到 DreamBot 面板更新，并点「保存推送配置」（新布局再点「重启服务」）。不要把真实凭证发到群里、贴到截图里或保存在公开仓库。</p></div>
+    <h2 id="sec-6">六、原文链接与获取日期<a class="hup" href="#top">返回顶部 ↑</a></h2>
+    <p>以下为本文引用来源，抓取/核对日期均为 <strong>2026-12-16（Asia/Shanghai）</strong>。标注「抓取失败」「仅标题」的，请以官方页面最新内容为准；完整清单与抓取说明另见下载包 <code>原文链接.txt</code>。</p>
+    <ol class="sources"><li><span class="src-label">DeBox 机器人开发总览（BotGuide）</span><br><a class="src-url" href="https://docs.debox.pro/APIs/BotGuide" target="_blank" rel="noopener noreferrer">https://docs.debox.pro/APIs/BotGuide</a><span class="src-note">已抓取；BotMother 入口、创建、凭证、隐私/权限、加群、Webhook 与 Long Polling</span></li><li><span class="src-label">DeBox 开发者 OpenAPI（ApiOnePage）</span><br><a class="src-url" href="https://docs.debox.pro/ApiOnePage" target="_blank" rel="noopener noreferrer">https://docs.debox.pro/ApiOnePage</a><span class="src-note">已抓取；sendMessage 参数、限流、图片规则、错误码</span></li><li><span class="src-label">DeBox 开发者 FAQ / 排障（APIQA）</span><br><a class="src-url" href="https://docs.debox.pro/APIQA" target="_blank" rel="noopener noreferrer">https://docs.debox.pro/APIQA</a><span class="src-note">已抓取；gid 获取（第 8 条）、凭证混用、Webhook 鉴权、第三方链接与 HTTPS</span></li><li><span class="src-label">DeBox 机器人 Go SDK Webhook</span><br><a class="src-url" href="https://docs.debox.pro/GO-SDK-Webhook" target="_blank" rel="noopener noreferrer">https://docs.debox.pro/GO-SDK-Webhook</a><span class="src-note">已抓取；Webhook 必须 HTTPS、X-API-KEY 校验、5 秒超时/不重试</span></li><li><span class="src-label">DeBox 常见问题（DeBoxQA）</span><br><a class="src-url" href="https://docs.debox.pro/DeBoxQA" target="_blank" rel="noopener noreferrer">https://docs.debox.pro/DeBoxQA</a><span class="src-note">已抓取；凭证获取入口、技术讨论群</span></li><li><span class="src-label">DeBox 开放平台</span><br><a class="src-url" href="https://developer.debox.pro/" target="_blank" rel="noopener noreferrer">https://developer.debox.pro/</a><span class="src-note">官方入口，未单独抓取</span></li><li><span class="src-label">BotMother 深链</span><br><a class="src-url" href="https://m.debox.pro/user/chat?id=u7ooqdjt&amp;start=" target="_blank" rel="noopener noreferrer">https://m.debox.pro/user/chat?id=u7ooqdjt&amp;start=</a><span class="src-note">原文提及，未验证</span></li><li><span class="src-label">OpenBOX Bot Release Review 群</span><br><a class="src-url" href="https://m.debox.pro/group?id=4geed9ux&amp;code=trxuvgm9" target="_blank" rel="noopener noreferrer">https://m.debox.pro/group?id=4geed9ux&amp;code=trxuvgm9</a><span class="src-note">原文提及，未验证</span></li><li><span class="src-label">DeBox 技术讨论群</span><br><a class="src-url" href="https://m.debox.pro/group?id=bzqhe5s9&amp;code=trxuvgm9" target="_blank" rel="noopener noreferrer">https://m.debox.pro/group?id=bzqhe5s9&amp;code=trxuvgm9</a><span class="src-note">原文提及，未验证</span></li><li><span class="src-label">Telegram Bots: An introduction for developers</span><br><a class="src-url" href="https://core.telegram.org/bots" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots</a><span class="src-note">抓取失败（连接超时）；官方入口</span></li><li><span class="src-label">Telegram BotFather 教程</span><br><a class="src-url" href="https://core.telegram.org/bots/tutorial" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/tutorial</a><span class="src-note">抓取失败（连接超时）</span></li><li><span class="src-label">Telegram Bot 功能（BotFather 章节）</span><br><a class="src-url" href="https://core.telegram.org/bots/features#botfather" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/features#botfather</a><span class="src-note">抓取失败（连接超时）</span></li><li><span class="src-label">Telegram Bot API — getUpdates</span><br><a class="src-url" href="https://core.telegram.org/bots/api#getupdates" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/api#getupdates</a><span class="src-note">抓取失败（连接超时）</span></li><li><span class="src-label">Telegram Bot API — sendMessage</span><br><a class="src-url" href="https://core.telegram.org/bots/api#sendmessage" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/api#sendmessage</a><span class="src-note">抓取失败（连接超时）</span></li><li><span class="src-label">Telegram Bot API — setWebhook</span><br><a class="src-url" href="https://core.telegram.org/bots/api#setwebhook" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/api#setwebhook</a><span class="src-note">抓取失败（连接超时）</span></li><li><span class="src-label">Telegram Bot API — getChat</span><br><a class="src-url" href="https://core.telegram.org/bots/api#getchat" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/api#getchat</a><span class="src-note">抓取失败（连接超时）</span></li><li><span class="src-label">Telegram Bot FAQ（发送频率限制）</span><br><a class="src-url" href="https://core.telegram.org/bots/faq" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/faq</a><span class="src-note">抓取失败（连接超时）</span></li><li><span class="src-label">@BotFather</span><br><a class="src-url" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">https://t.me/BotFather</a><span class="src-note">需在 Telegram 客户端打开，未验证</span></li><li><span class="src-label">飞书 自定义机器人使用指南</span><br><a class="src-url" href="https://open.feishu.cn/document/client-docs/bot-v3/add-custom-bot" target="_blank" rel="noopener noreferrer">https://open.feishu.cn/document/client-docs/bot-v3/add-custom-bot</a><span class="src-note">仅取到标题（正文 JS 渲染）；流程据公开摘要整理</span></li><li><span class="src-label">飞书 自定义机器人使用指南（旧链接）</span><br><a class="src-url" href="https://open.feishu.cn/document/uktmuktmuktm/uctm5yjl3eto24ynxkjn" target="_blank" rel="noopener noreferrer">https://open.feishu.cn/document/uktmuktmuktm/uctm5yjl3eto24ynxkjn</a><span class="src-note">检索到，未单独抓取</span></li><li><span class="src-label">钉钉 创建自定义机器人</span><br><a class="src-url" href="https://open.dingtalk.com/document/dingstart/custom-bot-creation-and-installation.md" target="_blank" rel="noopener noreferrer">https://open.dingtalk.com/document/dingstart/custom-bot-creation-and-installation.md</a><span class="src-note">已抓取</span></li><li><span class="src-label">钉钉 获取自定义机器人 Webhook 地址</span><br><a class="src-url" href="https://open.dingtalk.com/document/dingstart/obtain-the-webhook-address-of-a-custom-robot.md" target="_blank" rel="noopener noreferrer">https://open.dingtalk.com/document/dingstart/obtain-the-webhook-address-of-a-custom-robot.md</a><span class="src-note">已抓取</span></li><li><span class="src-label">钉钉 自定义机器人接入</span><br><a class="src-url" href="https://open.dingtalk.com/document/group/custom-robot-access" target="_blank" rel="noopener noreferrer">https://open.dingtalk.com/document/group/custom-robot-access</a><span class="src-note">检索到，正文未单独抓取</span></li><li><span class="src-label">企业微信 群机器人配置说明 / 消息推送配置</span><br><a class="src-url" href="https://developer.work.weixin.qq.com/document/path/91770" target="_blank" rel="noopener noreferrer">https://developer.work.weixin.qq.com/document/path/91770</a><span class="src-note">仅取到标题（正文未完整获取）；流程据公开资料整理</span></li><li><span class="src-label">Discord 开发者门户</span><br><a class="src-url" href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">https://discord.com/developers/applications</a><span class="src-note">未抓取（参考入口）</span></li><li><span class="src-label">Discord 开发者文档（Quick Start）</span><br><a class="src-url" href="https://discord.com/developers/docs/quick-start/getting-started" target="_blank" rel="noopener noreferrer">https://discord.com/developers/docs/quick-start/getting-started</a><span class="src-note">未抓取（参考入口）</span></li></ol>
+  </article>
+  <footer class="docfoot">
+    DreamBot v2.1.0 配套文档 · 整理日期 2026-12-16（Asia/Shanghai）· 原文链接与获取情况见文末<br>
+    文档内容以软件实际界面与官方页面为准 · <a href="#top">返回顶部 ↑</a>
+  </footer>
+</main>
+<a class="backtop" href="#top" aria-label="返回顶部">↑ 返回顶部</a>
+</body>
+</html>

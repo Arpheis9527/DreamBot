@@ -417,8 +417,13 @@ func (c *Chain) SendValue(ctx context.Context, from *Seat, to common.Address, va
 	if err != nil {
 		return nil, err
 	}
+	gas := uint64(21_000)
+	if coded, cerr := c.hasCode(ctx, to); cerr == nil && coded {
+		// 目标已委托到合约（EIP-7702）：转 POL 会执行合约 receive()，21000 gas 不够
+		gas = 120_000
+	}
 	tx := types.NewTx(&types.LegacyTx{
-		Nonce: nonce, To: &to, Value: value, Gas: 21_000, GasPrice: c.GasPrice(),
+		Nonce: nonce, To: &to, Value: value, Gas: gas, GasPrice: c.GasPrice(),
 	})
 	signed, err := from.signTx(tx, types.NewEIP155Signer(big.NewInt(c.chainID)))
 	if err != nil {
@@ -439,8 +444,12 @@ func (c *Chain) SendValueFixed(ctx context.Context, from *Seat, to common.Addres
 	if err != nil {
 		return nil, err
 	}
+	gas := uint64(21_000)
+	if coded, cerr := c.hasCode(ctx, to); cerr == nil && coded {
+		gas = 120_000
+	}
 	tx := types.NewTx(&types.LegacyTx{
-		Nonce: nonce, To: &to, Value: value, Gas: 21_000, GasPrice: price,
+		Nonce: nonce, To: &to, Value: value, Gas: gas, GasPrice: price,
 	})
 	signed, err := from.signTx(tx, types.NewEIP155Signer(big.NewInt(c.chainID)))
 	if err != nil {
@@ -456,6 +465,17 @@ func (c *Chain) SendValueFixed(ctx context.Context, from *Seat, to common.Addres
 
 
 // hasCode 判断地址上是否有代码（7702 委托的 EOA 也会有 0xef0100... 代码）。
+// canReceiveNative 探测某个地址当前代码是否接受原生 POL 转入。
+// 新 Squad 合约加了 receive()，委托状态下主号也能正常收 POL；旧合约没有 receive 会回滚。
+func (c *Chain) canReceiveNative(ctx context.Context, to common.Address) bool {
+	cl, err := c.client(ctx)
+	if err != nil {
+		return false
+	}
+	_, err = cl.CallContract(ctx, ethereum.CallMsg{From: common.Address{}, To: &to, Value: big.NewInt(1)}, nil)
+	return err == nil
+}
+
 func (c *Chain) hasCode(ctx context.Context, who common.Address) (bool, error) {
 	var out []byte
 	err := c.retry(ctx, func(ctx context.Context, cl *ethclient.Client) error {
