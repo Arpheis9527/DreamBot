@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -140,10 +141,57 @@ func firstGroup(root string) string {
 	return defaultGroupName
 }
 
+// lastGroupFile 记录上次使用的账号组，下次启动优先进入它。
+const lastGroupFile = ".last-group"
+
+func lastGroupPath(root string) string { return filepath.Join(root, lastGroupFile) }
+
+// rememberGroup 记住上次使用的账号组（切换组成功后调用）。
+func rememberGroup(root, name string) {
+	name = sanitizeGroup(name)
+	if root == "" || name == "" {
+		return
+	}
+	_ = os.WriteFile(lastGroupPath(root), []byte(name+"\n"), 0o600)
+}
+
+// startupGroup 启动时默认进入的组：
+//  1. 上次用过的组（如果还在）
+//  2. 第一个已经设了主号并且连过合约的组（跳过一野这种没配置的组，别一开界面就"未连接合约"）
+//  3. 退回排序后的第一个
+func startupGroup(root string) string {
+	groups := listGroups(root)
+	if len(groups) == 0 {
+		return defaultGroupName
+	}
+	if b, err := os.ReadFile(lastGroupPath(root)); err == nil {
+		last := sanitizeGroup(strings.TrimSpace(string(b)))
+		for _, g := range groups {
+			if g == last {
+				return g
+			}
+		}
+	}
+	for _, g := range groups {
+		raw, err := os.ReadFile(filepath.Join(root, g, "keys.json.settings.json"))
+		if err != nil {
+			continue
+		}
+		var st Settings
+		if json.Unmarshal(raw, &st) != nil {
+			continue
+		}
+		if strings.TrimSpace(st.Master) != "" && strings.TrimSpace(st.Contract) != "" {
+			return g
+		}
+	}
+	return groups[0]
+}
+
 // defaultKeyfile 返回启动时使用的密钥路径。
 func defaultKeyfile() string {
 	root := dataRoot()
-	return groupVaultPath(root, firstGroup(root))
+	return groupVaultPath(root, startupGroup(root))
 }
 
 // webviewDataDir 给 WebView2 的缓存单独开目录，跟组放在一起。

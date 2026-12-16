@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>服务器版上手指南 · DreamBot</title>
+<style>
+  :root{--bg:#06080b;--panel:#0c1016;--line:#1b222b;--ink:#e9edf1;--dim:#a7b0bb;--faint:#77808b;--lime:#c8ff45;--blue:#7ab8ff;--amber:#ffc95c;--red:#ff7a6a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif;padding:24px 20px 60px}
+  .wrap{max-width:960px;margin:0 auto}
+  h1{font:700 22px/1.4 "Segoe UI",sans-serif;color:var(--lime);margin:8px 0 6px}
+  .sub{color:var(--faint);font-size:13px;margin-bottom:18px}
+  h2{font-size:17px;margin:28px 0 8px;padding-left:10px;border-left:3px solid var(--lime)}
+  h3{font-size:14.5px;margin:18px 0 6px;color:#dfe6ee}
+  p,li{color:var(--dim)}
+  a{color:var(--blue);text-decoration:none;word-break:break-word}
+  a:hover{text-decoration:underline}
+  .card{background:linear-gradient(180deg,#0d1117,#090c11);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:14px 0}
+  code{background:#04060a;border:1px solid #1b222b;border-radius:4px;padding:2px 6px;font:13px ui-monospace,Consolas,monospace;color:#cfe3ff;word-break:break-all}
+  pre{background:#04060a;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font:13px/1.6 ui-monospace,Consolas,monospace;color:#c3c9d1}
+  .tip{background:rgba(255,201,92,.08);border:1px solid rgba(255,201,92,.3);border-radius:8px;padding:10px 13px;color:#ffe1ab;font-size:13.5px;margin:12px 0}
+  .info{background:rgba(122,184,255,.07);border:1px solid rgba(122,184,255,.25);border-radius:8px;padding:10px 13px;color:#cfe1f5;font-size:13.5px;margin:12px 0}
+  .ok{color:var(--lime)} .red{color:var(--red)}
+  ol,ul{padding-left:22px}
+  .docnav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:13px}
+  .docnav a{padding:5px 10px;border:1px solid var(--line);border-radius:6px;color:#cfd4da}
+  .docnav a.on{border-color:rgba(200,255,69,.45);color:var(--lime)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .chips span{font-size:12px;border:1px solid #26303c;border-radius:99px;padding:2px 9px;color:#aab2bc}
+  .toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;margin:10px 0}
+  .table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+  .table th,.table td{border:1px solid #1f2731;padding:7px 9px;text-align:left;vertical-align:top}
+  .table th{background:#0b1016;color:#aab2bc;font-weight:600}
+  footer{margin-top:34px;color:var(--faint);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body><a id="top"></a>
+<div class="wrap">
+  <nav class="docnav" aria-label="文档导航"><a href="bot.html">创建 Bot 教程</a><a href="domain.html">域名与代理教程</a><a href="server-guide.html" class="on">服务器版上手指南</a><a href="#top">↑ 返回顶部</a></nav>
+  <h1>DreamBot 服务器版上手指南（独立操作面板）</h1>
+  <div class="sub">从零到服务器开跑 · 适用于 DreamBot v2.1.1 + 独立服务器操作面板 v1.0.0 · 整理日期 2026-12-17</div>
+  <div class="chips"><span>本地 DreamBot.exe 不变</span><span>服务器面板是独立程序</span><span>服务器版包含全部本地功能</span></div>
+
+  <div class="toc">
+    <a href="#s1">1 两个程序的区别</a><a href="#s2">2 准备服务器</a><a href="#s3">3 首次向导</a><a href="#s4">4 部署做了什么</a><a href="#s5">5 主界面与按钮</a><a href="#s6">6 完整功能与合约重部署</a><a href="#s7">7 账户组/限号/同步</a><a href="#s8">8 推送与报表</a><a href="#s9">9 域名</a><a href="#s10">10 旧布局</a><a href="#s11">11 排错与安全</a>
+  </div>
+
+  <h2 id="s1">一、两个程序的区别（先看这个）</h2>
+  <div class="card">
+    <table class="table">
+      <tr><th>程序</th><th>作用</th><th>说明</th></tr>
+      <tr><td><code>DreamBot.exe</code></td><td>本地版机器人</td><td>保持原样，负责本地账户与本地打局；本次没有改它的界面。</td></tr>
+      <tr><td><code>DreamBot-ServerPanel.exe</code></td><td><b>服务器操作面板（独立程序）</b></td><td>负责：首次引导、把 DreamBot 服务器版部署到 Linux 服务器、管理服务器列表、查看状态/启停/每日任务/归集/拉取结果、在面板内直接打开服务器上的完整功能。</td></tr>
+      <tr><td>服务器上的 DreamBot</td><td>服务器版</td><td>由面板部署，运行的是完整版 DreamBot 界面（本地版的「开始 / 设置」及全部功能都有）。</td></tr>
+    </table>
+    <div class="info">两个程序互不依赖、可分别启动。把 <code>DreamBot-ServerPanel.exe</code> 和 <code>DreamBot.exe</code> 放在同一文件夹时，面板会自动读取该文件夹下 <code>data</code> 里的本地账户组；放到别处也可以用「指定路径读取 / 导入」或启动参数 <code>-data-root "D:\...\data"</code>。</div>
+  </div>
+
+  <h2 id="s2">二、准备服务器（阿里云轻量）</h2>
+  <div class="card">
+    <ol>
+      <li>在面板向导第 1 区点「<b>第一次使用？点这里创建你的第1台浏览器</b>」（按钮文案按需求原文保留，实际打开的是阿里云轻量应用服务器页面 <a href="https://www.aliyun.com/product/swas" target="_blank" rel="noopener">https://www.aliyun.com/product/swas</a>）。</li>
+      <li>推荐配置：<b>2 核 2G 或以上</b>、系统 <b>Ubuntu 22.04 / 24.04</b>（Debian 也可）、地域按需要选（国内地域绑定域名需 ICP 备案；怕备案选香港/新加坡/日本等）。</li>
+      <li>创建后在控制台「重置密码」设置好 <b>root 密码</b>；防火墙/安全组放行 <b>22</b>（SSH）；如果以后要域名访问再放行 80/443。</li>
+      <li>不需要预装任何东西；面板会通过 SSH 自动安装 DreamBot 服务和依赖（需要 systemd 与 root）。</li>
+    </ol>
+    <div class="tip">首台服务器建议先用<strong>小号/空组</strong>或测试组试一遍部署，确认能打开完整功能和拉取结果后，再挂正式账户组。</div>
+  </div>
+
+  <h2 id="s3">三、首次向导（6 个区）</h2>
+  <div class="card">
+    <h3>1 · 服务器</h3>
+    <ul>
+      <li>填服务器公网 IP（多台服务器时这里会变成下拉菜单；也可以点「添加服务器」）。</li>
+      <li>SSH 用户默认 <code>root</code>，端口默认 <code>22</code>。</li>
+      <li>填 root 密码；勾选「<b>记住服务器密码</b>」才会保存到本机（加密保存），不勾选只留在本次运行内存。</li>
+    </ul>
+    <h3>2 · 本机公钥</h3>
+    <ul><li>首次点击「<b>不知道怎么获取？点这里获取</b>」会自动生成一对 SSH 部署密钥并填入（面板保存位置：<code>%APPDATA%\DreamBotServerPanel\panel\id_ed25519</code>）；部署时自动安装到服务器，之后操作都用密钥。</li></ul>
+    <h3>3 · 账户组</h3>
+    <ul>
+      <li>默认列出面板探测到的本地 <code>data</code> 目录下的组，可勾选多个（也可以到主界面全选/快速单选）。</li>
+      <li><b>指定路径读取</b>：填组目录或 <code>keys.json</code> 路径 → 「读取路径（不复制）」只登记为该路径；「导入到本地组」会复制到本地 data 形成一个新组（同名组需勾选覆盖）。</li>
+      <li><b>新建组</b>：输入组名；如果同时填了路径，会导入 keys；不填路径则先建空组，之后再导入。</li>
+    </ul>
+    <h3>4 · 账户解锁密码</h3>
+    <ul>
+      <li>输入后默认掩码显示；右侧 👁 可查看核对。</li>
+      <li>点「<b>确认并锁定</b>」会逐个校验所选组能否用此密码解锁；全部通过后输入框锁定（「重填密码」可解除）。</li>
+      <li>密码只在内存使用、<b>不写本机</b>；部署时上传到服务器 <code>/opt/dreambot/password</code>（权限 0400、属主 dreambot），与账户组目录 <code>/var/lib/dreambot/data/&lt;组&gt;/</code> 分开，不会放在同一目录。</li>
+    </ul>
+    <h3>5 · 自动推送（可选）</h3>
+    <ul>
+      <li>DeBox 填 App Key + 群 Group ID；Telegram 填 Bot Token + Chat ID；只填一个也可以，都不填则不推送。</li>
+      <li>点「<b>第一次使用，点击这里开始创建bot</b>」打开本地教程；「域名 / 反代教程」打开域名教程。详细的 Bot 创建步骤见 <a href="bot.html">创建 Bot 教程</a>。</li>
+      <li>部署后也能改：主界面顶部或服务器卡片点「<b>保存推送配置</b>」，不用重新部署（新布局写 <code>/opt/dreambot/dreambot.env</code>，再点「重启服务」生效）。</li>
+    </ul>
+    <h3>6 · 每天自动开跑时间</h3>
+    <ul><li>按北京时间（UTC+8）每天触发（默认 01:00）；也可以随时在服务器卡片点「开始今日任务」手动触发。</li></ul>
+    <h3>开始部署</h3>
+    <ul>
+      <li>点「<b>开始部署到服务器</b>」：会自动下载最新 Linux 服务器版（校验 sha256）→ 上传 → 安装 systemd 服务 → 启动。首次约 1~3 分钟（取决于上传速度）。</li>
+      <li>日志里出现「部署完成，服务运行中」即成功，自动进入主界面。</li>
+      <li>也可以先点「完成（跳过推送，稍后部署）」：先保存设置进入列表，之后在服务器卡片点「同步账户组与密码」再部署。</li>
+    </ul>
+  </div>
+
+  <h2 id="s4">四、部署做了什么（服务器目录与口令位置）</h2>
+  <div class="card">
+    <table class="table">
+      <tr><th>内容</th><th>位置</th><th>权限/说明</th></tr>
+      <tr><td>主程序</td><td><code>/opt/dreambot/DreamBot</code></td><td>0755 root</td></tr>
+      <tr><td>账户组</td><td><code>/var/lib/dreambot/data/&lt;组名&gt;/keys.json</code>（含 settings、play-only 等附加文件）</td><td>0600 dreambot；目录 0700</td></tr>
+      <tr><td>解锁密码</td><td><code>/opt/dreambot/password</code></td><td>0400 dreambot；<b>与账户组目录分开</b></td></tr>
+      <tr><td>推送配置</td><td><code>/opt/dreambot/dreambot.env</code></td><td>0600 dreambot；DREAMBOT_DEBOX_KEY / DREAMBOT_DEBOX_GROUP / DREAMBOT_TG_TOKEN / DREAMBOT_TG_CHAT</td></tr>
+      <tr><td>访问令牌</td><td><code>/var/lib/dreambot/.token</code></td><td>服务启动时生成；面板打开完整功能时自动读取，不回显</td></tr>
+      <tr><td>systemd 服务</td><td><code>/etc/systemd/system/dreambot.service</code>（用户 dreambot）</td><td>开机自启；监听 <code>127.0.0.1:8910</code>（不直接对外）</td></tr>
+      <tr><td>收益表/记录</td><td><code>/var/lib/dreambot/</code> 下的 xlsx / 报表</td><td>「拉取结果」会收集 xlsx、log 和最近日志</td></tr>
+    </table>
+    <div class="tip">部署以当前勾选的账户组为准：会替换 <code>/var/lib/dreambot/data</code> 里的组目录（未勾选的旧组会被移除）；<code>/var/lib/dreambot</code> 下的收益表 xlsx 保留。</div>
+  </div>
+
+  <h2 id="s5">五、主界面与按钮说明</h2>
+  <div class="card">
+    <p>设置完成后不再显示向导；主界面显示 <b>服务器列表</b> 与 <b>本地账户组列表</b>。顶部有「添加服务器 / 重新打开设置向导」「刷新」「保存推送配置」「保存目录（拉取结果，留空=系统下载目录）」。每个服务器卡片有：</p>
+    <ul>
+      <li><b>测试连接</b>：检查 SSH、公钥、服务器上 DreamBot 的服务状态等信息。</li>
+      <li><b>查看状态 / 查看日志</b>：systemd 状态、最近日志、访问令牌（仅本机显示）。</li>
+      <li><b>完整功能（面板内打开）</b>：在面板下方用内嵌窗口直接加载该服务器的完整 DreamBot 界面（全部本地功能，即「开始 / 设置」等所有功能）。首次会建立 SSH 隧道，需要几秒。</li>
+      <li><b>用浏览器打开</b>：改用默认浏览器打开完整界面（适合嵌入窗口不好用或想多开）。</li>
+      <li><b>启动 / 停止 / 重启服务</b>、<b>开始今日任务</b>、<b>全组归集</b>：对应服务器上的 systemd 与 DreamBot 接口。</li>
+      <li><b>拉取结果</b>：默认保存到 <code>C:\Users\你\Downloads\DreamBot-&lt;服务器&gt;-&lt;时间&gt;\</code>，含 xlsx、log 和「服务器日志.txt」；可在顶部填自定义目录。</li>
+      <li><b>保存推送配置</b>：把当前 DeBox/Telegram 配置写入服务器（不重新部署）；写入后点「重启服务」生效。</li>
+      <li><b>同步账户组与密码</b>：重新部署并同步当前勾选的组与解锁密码（改了组或密码用这个）。</li>
+      <li><b>删除</b>：只从本机列表删除，不会卸载服务器上的程序。</li>
+    </ul>
+    <p>本地账户组列表显示：组名、账号数、主号、来源（本地/外部路径）、路径；勾选要同步到服务器的组（可多选或下拉快速单选，修改后自动保存）。</p>
+    <div class="info">未指定目录时拉取结果默认放到系统「下载」目录；想换固定目录，填顶部「保存目录」。</div>
+  </div>
+
+  <h2 id="s6">六、完整功能（全部本地功能）与首次重部署合约</h2>
+  <div class="card">
+    <p>点「完整功能（面板内打开）」或顶部「<b>服务器完整功能（全部本地功能）</b>」，面板会在下方内嵌加载服务器上的 DreamBot 网页版。它和本地版是同一套界面与功能：账户与设置、参赛设置、一键开始、批量运行、归集、限号、推送、每日任务等全部都有。</p>
+    <div class="tip"><b>新服务器第一次部署后必须重新部署一次新版合约：</b>DreamBot v2.0.16 起程序只信任新版合约，旧合约不能直接委托。请在「完整功能 → 设置 → 合约」里点「部署」重新部署一份新版合约，再回「开始」点「一键开始 / 委托」。绑定与战绩保存在链上，不受影响。</div>
+    <p>内嵌窗口使用 SSH 隧道，仅在本面板运行期间有效；关闭面板或切换到别的服务器后，重新点一次即可。若内嵌失败，可点「用浏览器打开」。</p>
+  </div>
+
+  <h2 id="s7">七、账户组、限号与同步</h2>
+  <div class="card">
+    <ul>
+      <li>本地组来自本地 DreamBot 的 <code>data</code> 目录（或你用 -data-root 指定的目录）。面板本身不修改本地 DreamBot 界面，只是读取这些组并在部署时上传。</li>
+      <li>组目录里的 <code>keys.json.settings.json</code>、<code>play-only.json</code> 等附加文件会随组一起上传；有 <code>play-only.json</code> 时服务器只打名单内的号。</li>
+      <li>改过组/密码/开跑时间后，到服务器卡片点「<b>同步账户组与密码</b>」重新部署（约 1~2 分钟）；只改推送用「保存推送配置」即可，无需重新部署。</li>
+      <li>勾选了「暂停参赛（只监控）」的组，部署日志会提示；要开打需在服务器完整界面的设置里取消暂停。</li>
+    </ul>
+  </div>
+
+  <h2 id="s8">八、推送与收益报表</h2>
+  <div class="card">
+    <ul>
+      <li>内置自动推送：DeBox 群、Telegram；内容为每日任务/操作的「开始 / 完成 / 异常」文字通知（配了哪个发哪个）。</li>
+      <li>收益表：在服务器完整界面查看，或用「拉取结果」拉回本机（xlsx + 日志）。</li>
+      <li><b>自动把收益表截图推群</b>不在本次一键部署范围内（需要额外配置报表脚本）；如需要可后续单独加。</li>
+      <li>推送凭证不要外传；泄露后到 DeBox/Telegram 重置，再回面板改并「保存推送配置」→「重启服务」。</li>
+    </ul>
+  </div>
+
+  <h2 id="s9">九、域名与 HTTPS（可选）</h2>
+  <div class="card">
+    <p>平时用面板的 SSH 隧道（完整功能/用浏览器打开）就够了，<b>不需要域名</b>。只有想在手机/外面通过 <code>https://你的域名</code> 访问服务器网页版，或接收 Webhook / 放报表图片时，才需要域名。</p>
+    <p>完整步骤（Namecheap 注册+加速器提示、A 记录、Nginx/Caddy 反代、HTTPS、Cloudflare、备案、<code>DREAMBOT_PUBLIC_HOSTS</code>）见 <a href="domain.html">域名与代理教程</a>。</p>
+  </div>
+
+  <h2 id="s10">十、旧版服务器布局（已有服务器）</h2>
+  <div class="card">
+    <ul>
+      <li>如果服务器上已有旧版布局（<code>/opt/dreambot/data</code>、<code>/etc/dreambot-secret</code>、端口 8911）：面板仍可查看状态、改推送、拉取结果；但「开始部署/同步账户组与密码」会安装新布局并替换 <code>dreambot.service</code>，旧服务会停止。</li>
+      <li>部署前会醒目标记并等待 5 秒；旧数据不会删除，但旧路径/旧计划任务不再被新服务使用。建议先备份或直接用一台新服务器。</li>
+    </ul>
+  </div>
+
+  <h2 id="s11">十一、常见问题、安全与备份</h2>
+  <div class="card">
+    <h3>部署失败怎么查</h3>
+    <ul>
+      <li>「SSH 连接失败」：检查 IP、root 密码、端口 22、云服务器防火墙/安全组。</li>
+      <li>「需要 root 用户」：用 root 登录；非 root 需自行配置免密 sudo（默认不支持）。</li>
+      <li>「没有 systemd」：需要 Ubuntu/Debian 等 systemd 系统。</li>
+      <li>「密码不正确/无法解锁」：回向导第 4 区重填密码并「确认并锁定」；密码错不会上传任何东西。</li>
+      <li>「服务没有正常启动」：把部署日志和「查看日志」输出发出来排查；常见为端口 8910 被占用（比如同机跑了别的服务）或服务器内存不足。</li>
+      <li>「完整功能打不开」：先点「测试连接/查看状态」；确认服务运行中；检查本机 SSH 密钥没被改动；重试或改用「用浏览器打开」。</li>
+    </ul>
+    <h3>安全建议</h3>
+    <ul>
+      <li>面板只监听本机，靠随机令牌 + 本机访问校验；不要把它暴露到公网。域名反代服务器网页版时请加 HTTPS + 限制来源。</li>
+      <li>服务器 SSH 建议用密钥登录；不在截图/群里泄露 App Key、Bot Token、root 密码、解锁密码、访问令牌。</li>
+      <li>勾选「记住服务器密码」= 本机加密保存（密钥与用户目录相关），不是硬件级保险箱；公共电脑不要勾选。</li>
+      <li>解锁密码不落盘、重启面板要重填；忘记无法找回（密钥库是加密的），请离线备份 <code>keys.json</code> 和收益表。</li>
+      <li>部署会替换服务器上的组目录；大改前建议先备份 <code>/var/lib/dreambot</code>。</li>
+    </ul>
+  </div>
+
+  <h2>原文链接</h2>
+  <div class="card">
+    <ul>
+      <li>阿里云轻量应用服务器：<a href="https://www.aliyun.com/product/swas" target="_blank" rel="noopener">https://www.aliyun.com/product/swas</a></li>
+      <li>DeBox 机器人开发指南（BotGuide）：<a href="https://docs.debox.pro/APIs/BotGuide" target="_blank" rel="noopener">https://docs.debox.pro/APIs/BotGuide</a></li>
+      <li>Telegram Bot 教程：<a href="https://core.telegram.org/bots/tutorial" target="_blank" rel="noopener">https://core.telegram.org/bots/tutorial</a></li>
+      <li>Namecheap：<a href="https://www.namecheap.com/" target="_blank" rel="noopener">https://www.namecheap.com/</a></li>
+      <li>更多抓取记录与说明见文档目录 <code>原文链接.txt</code>。</li>
+    </ul>
+  </div>
+
+  <footer>本文件随安装包附带，可直接离线打开；也可在面板里点「域名 / 反代教程」「第一次使用，点击这里开始创建bot」用默认浏览器查看对应教程。</footer>
+</div>
+</body>
+</html>

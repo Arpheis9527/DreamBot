@@ -73,6 +73,8 @@ func (s *Server) switchGroup(name string) error {
 			_ = os.Remove(oldDir)
 		}
 	}
+	// 记住上次用的组，下次启动直接进入它
+	rememberGroup(root, name)
 	return nil
 }
 

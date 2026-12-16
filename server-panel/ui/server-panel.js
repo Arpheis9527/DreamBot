@@ -2,6 +2,8 @@ let TOKEN = new URLSearchParams(location.search).get("t") || "";
 let S = null;
 let W = null;
 let forceWizard = false;
+let view = "panel";
+let fullServerId = "";
 let memPw = {};
 let saveTimer = null;
 let mainSel = new Set();
@@ -199,12 +201,75 @@ function schedulePersist(opts) {
 }
 
 // ---------- render ----------
+function updateNav() {
+  const full = view === "full";
+  if ($("navPanel")) $("navPanel").className = "small" + (!full ? " go" : "");
+  if ($("navFull")) $("navFull").className = "small" + (full ? " go" : "");
+}
+
 function render() {
   if (!S) return;
+  if (view === "full") {
+    $("fullView").hidden = false;
+    $("wizard").hidden = true;
+    $("main").hidden = true;
+    updateNav();
+    return;
+  }
+  $("fullView").hidden = true;
   const viewingMain = !!(S.onboarded && !forceWizard && (S.servers || []).length > 0);
   $("wizard").hidden = viewingMain;
   $("main").hidden = !viewingMain;
   if (viewingMain) renderMain(); else renderWizard();
+  updateNav();
+}
+
+function fillFullServerSelect(activeId) {
+  const sel = $("fullServerSel");
+  if (!sel) return;
+  const list = S.servers || [];
+  if (list.length < 2) { sel.style.display = "none"; return; }
+  sel.innerHTML = list.map((s) => `<option value="${esc(s.id)}" ${s.id === activeId ? "selected" : ""}>${esc(s.host)}${s.port && s.port !== 22 ? ":" + s.port : ""}</option>`).join("");
+  sel.style.display = "";
+}
+
+async function openFull(id) {
+  if (!S || !(S.servers || []).length) {
+    toast("请先在「服务器操作面板」完成部署或添加服务器", true);
+    view = "panel";
+    render();
+    return;
+  }
+  const list = S.servers || [];
+  const sv = list.find((x) => x.id === id) || list.find((x) => x.id === S.selectedId) || list[0];
+  fullServerId = sv.id;
+  view = "full";
+  render();
+  $("fullHost").textContent = " · " + sv.host + (sv.port && sv.port !== 22 ? ":" + sv.port : "");
+  fillFullServerSelect(sv.id);
+  $("fullFrame").style.display = "none";
+  $("fullFrame").src = "about:blank";
+  $("fullMsg").style.display = "block";
+  $("fullMsg").textContent = "正在通过 SSH 隧道连接服务器界面…";
+  try {
+    const res = await api("/api/server/action", serverActionPayload(sv, { action: "open", embed: true }));
+    $("fullFrame").src = res.url;
+    $("fullFrame").style.display = "block";
+    $("fullMsg").style.display = "none";
+  } catch (e) {
+    $("fullMsg").style.display = "block";
+    $("fullMsg").textContent = "打开失败：" + e.message + "\n请确认服务器已部署且能连接，或先用「测试连接 / 查看状态」排查。";
+  }
+}
+
+async function openFullInBrowser() {
+  const list = S.servers || [];
+  const sv = list.find((x) => x.id === fullServerId) || list.find((x) => x.id === S.selectedId) || list[0];
+  if (!sv) return toast("还没有服务器", true);
+  try {
+    await api("/api/server/action", serverActionPayload(sv, { action: "open", embed: false }));
+    toast("已用默认浏览器打开服务器完整界面");
+  } catch (e) { toast(e.message, true); }
 }
 
 function renderWizard() {
@@ -395,7 +460,8 @@ function renderMainServers() {
         <button type="button" class="small" data-act="edit-server" data-id="${esc(sv.id)}">编辑</button>
         <button type="button" class="small" data-act="test" data-id="${esc(sv.id)}">测试连接</button>
         <button type="button" class="small" data-act="status" data-id="${esc(sv.id)}">查看状态</button>
-        <button type="button" class="small go" data-act="open" data-id="${esc(sv.id)}">打开服务器网页版</button>
+        <button type="button" class="small go" data-act="open-embed" data-id="${esc(sv.id)}">完整功能（面板内打开）</button>
+        <button type="button" class="small" data-act="open" data-id="${esc(sv.id)}">用浏览器打开</button>
         <button type="button" class="small" data-act="start" data-id="${esc(sv.id)}">启动服务</button>
         <button type="button" class="small" data-act="stop" data-id="${esc(sv.id)}">停止</button>
         <button type="button" class="small" data-act="restart" data-id="${esc(sv.id)}">重启服务</button>
@@ -1012,11 +1078,10 @@ document.addEventListener("click", async (e) => {
     if (t && !t.disabled) t.type = t.type === "password" ? "text" : "password";
     return;
   }
-  if (act === "back-local") {
-    const top = window.top || window;
-    top.location.href = "/?t=" + encodeURIComponent(TOKEN) + "&tab=play";
-    return;
-  }
+  if (act === "back-local" || act === "view-panel") { view = "panel"; render(); return; }
+  if (act === "view-full") { await openFull(fullServerId || S.selectedId); return; }
+  if (act === "open-browser") { await openFullInBrowser(); return; }
+  if (act === "open-embed") { await openFull(id); return; }
   if (act === "open-aliyun") { await openURL("https://www.aliyun.com/product/swas"); return; }
   if (act === "get-key") { await getKey(); return; }
   if (act === "copy-key") { copyKey(); return; }
@@ -1132,6 +1197,10 @@ document.addEventListener("change", (e) => {
     renderMainGroups();
     scheduleMainSelSave();
   }
+});
+
+document.addEventListener("change", (e) => {
+  if (e.target && e.target.id === "fullServerSel") { openFull(e.target.value); }
 });
 
 document.addEventListener("keydown", (e) => {

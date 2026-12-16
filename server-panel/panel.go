@@ -67,9 +67,9 @@ type PanelGroupView struct {
 }
 
 func panelConfigPath() string {
-	root := userConfigRoot()
+	root := panelUserConfigRoot()
 	if root == "" {
-		root = dataRoot()
+		root = panelDataRoot()
 	}
 	return filepath.Join(root, "server_panel.json")
 }
@@ -125,9 +125,9 @@ func savePanelConfig(cfg PanelConfig) error {
 // ---------- 本机 SSH 部署密钥 ----------
 
 func panelKeyDir() string {
-	root := userConfigRoot()
+	root := panelUserConfigRoot()
 	if root == "" {
-		root = dataRoot()
+		root = panelDataRoot()
 	}
 	return filepath.Join(root, "panel")
 }
@@ -252,7 +252,7 @@ func panelGroupViewFromFile(name, keysPath string, local bool) PanelGroupView {
 }
 
 func panelLocalGroupViews() []PanelGroupView {
-	root := dataRoot()
+	root := panelDataRoot()
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return nil
@@ -395,10 +395,11 @@ type panelStateResp struct {
 	SelectedGroups   []PanelGroupRef  `json:"selectedGroups"`
 	ExtraGroups      []PanelGroupRef  `json:"extraGroups"`
 	DownloadsDir     string           `json:"downloadsDir"`
+	DataRoot         string           `json:"dataRoot"`
 	Version          string           `json:"version"`
 }
 
-func (s *Server) panelState(cfg PanelConfig) (panelStateResp, error) {
+func (s *panelApp) panelState(cfg PanelConfig) (panelStateResp, error) {
 	keyPath, pub, err := panelEnsureKey()
 	if err != nil {
 		return panelStateResp{}, err
@@ -431,18 +432,19 @@ func (s *Server) panelState(cfg PanelConfig) (panelStateResp, error) {
 		SelectedGroups:   sel,
 		ExtraGroups:      extra,
 		DownloadsDir:     panelDownloadsDir(),
-		Version:          appVersion,
+		DataRoot:         panelDataRoot(),
+		Version:          panelVersion,
 	}, nil
 }
 
-func (s *Server) handlePanelState(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelState(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, 200, mustPanelState(s))
 }
 
-func mustPanelState(s *Server) panelStateResp {
+func mustPanelState(s *panelApp) panelStateResp {
 	st, err := s.panelState(loadPanelConfig())
 	if err != nil {
-		return panelStateResp{Version: appVersion, DownloadsDir: panelDownloadsDir()}
+		return panelStateResp{Version: panelVersion, DownloadsDir: panelDownloadsDir(), DataRoot: panelDataRoot()}
 	}
 	return st
 }
@@ -451,7 +453,7 @@ type panelSaveReq struct {
 	Config PanelConfig `json:"config"`
 }
 
-func (s *Server) handlePanelSave(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelSave(w http.ResponseWriter, r *http.Request) {
 	var b panelSaveReq
 	if err := s.body(r, &b); err != nil {
 		s.fail(w, 400, err)
@@ -501,7 +503,7 @@ func (s *Server) handlePanelSave(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, 200, st)
 }
 
-func (s *Server) handlePanelKey(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelKey(w http.ResponseWriter, r *http.Request) {
 	path, pub, err := panelEnsureKey()
 	if err != nil {
 		s.fail(w, 500, err)
@@ -517,7 +519,7 @@ type panelGroupReq struct {
 	Overwrite bool   `json:"overwrite"`
 }
 
-func (s *Server) handlePanelGroup(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelGroup(w http.ResponseWriter, r *http.Request) {
 	var b panelGroupReq
 	if err := s.body(r, &b); err != nil {
 		s.fail(w, 400, err)
@@ -528,7 +530,7 @@ func (s *Server) handlePanelGroup(w http.ResponseWriter, r *http.Request) {
 	case "scan":
 		root := panelExpandPath(b.Path)
 		if root == "" {
-			root = dataRoot()
+			root = panelDataRoot()
 		}
 		groups, err := panelScanGroups(root)
 		if err != nil {
@@ -552,7 +554,7 @@ func (s *Server) handlePanelGroup(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, 400, fmt.Errorf("组名只能包含文字、数字、_、-、.，且长度 1~60"))
 			return
 		}
-		targetDir := filepath.Join(dataRoot(), name)
+		targetDir := filepath.Join(panelDataRoot(), name)
 		if _, err := os.Stat(targetDir); err == nil && !b.Overwrite {
 			s.fail(w, 400, fmt.Errorf("本地已存在同名组：%s（勾选覆盖或换个名字）", name))
 			return
@@ -595,7 +597,7 @@ func (s *Server) handlePanelGroup(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, 400, err)
 			return
 		}
-		targetDir := filepath.Join(dataRoot(), name)
+		targetDir := filepath.Join(panelDataRoot(), name)
 		keysPath := filepath.Join(targetDir, "keys.json")
 		if filepath.Clean(src) != filepath.Clean(keysPath) {
 			if _, err := os.Stat(targetDir); err == nil && !b.Overwrite {
@@ -647,7 +649,7 @@ type panelVerifyReq struct {
 	Password string `json:"password"`
 }
 
-func (s *Server) handlePanelVerify(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelVerify(w http.ResponseWriter, r *http.Request) {
 	var b panelVerifyReq
 	if err := s.body(r, &b); err != nil {
 		s.fail(w, 400, err)
@@ -662,8 +664,7 @@ func (s *Server) handlePanelVerify(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, 400, err)
 		return
 	}
-	ks := NewKeystore(keysPath, 0)
-	if err := ks.VerifyPassword(b.Password); err != nil {
+	if err := panelVerifyVaultPassword(keysPath, b.Password); err != nil {
 		s.fail(w, 400, fmt.Errorf("密码不正确，无法解锁该账户组"))
 		return
 	}
@@ -682,7 +683,7 @@ var panelAllowedURLs = []string{
 	"https://raterbot.site/",
 }
 
-func (s *Server) handlePanelOpenURL(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelOpenURL(w http.ResponseWriter, r *http.Request) {
 	var b panelOpenURLReq
 	if err := s.body(r, &b); err != nil {
 		s.fail(w, 400, err)
@@ -711,7 +712,7 @@ type panelOpenDocsReq struct {
 }
 
 // handlePanelOpenDocs 用默认浏览器打开随包附带的本地教程页面。
-func (s *Server) handlePanelOpenDocs(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelOpenDocs(w http.ResponseWriter, r *http.Request) {
 	var b panelOpenDocsReq
 	if err := s.body(r, &b); err != nil {
 		s.fail(w, 400, err)
@@ -754,7 +755,7 @@ func panelDownloadsDir() string {
 		}
 		return d
 	}
-	return dataRoot()
+	return panelDataRoot()
 }
 
 func panelRun(c *ssh.Client, cmd string) (string, error) {

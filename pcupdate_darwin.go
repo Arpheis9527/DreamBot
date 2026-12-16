@@ -1,4 +1,4 @@
-//go:build darwin
+﻿//go:build darwin
 
 package main
 
@@ -22,7 +22,7 @@ import (
 
 const (
 	macUpdateManifest = "https://raterbot.site/dreambot/mac-version.json"
-	macUpdateCode = 220
+	macUpdateCode = 221
 )
 
 type macAsset struct {

@@ -419,8 +419,8 @@ func TestPanelAPISmoke(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", tmp)
 	t.Setenv("HOME", tmp)
 
-	s := &Server{token: "panel-smoke-token"}
-	h := s.Handler()
+	s := newPanelApp("panel-smoke-token")
+	h := s.handler()
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		t.Helper()
 		var rdr io.Reader
@@ -485,7 +485,7 @@ func TestPanelAPISmoke(t *testing.T) {
 	if rec4.Code != 200 {
 		t.Fatalf("save 状态码 %d: %s", rec4.Code, rec4.Body.String())
 	}
-	cfgPath := filepath.Join(tmp, "DreamBot", "server_panel.json")
+	cfgPath := filepath.Join(tmp, "DreamBotServerPanel", "server_panel.json")
 	raw, err := os.ReadFile(cfgPath)
 	if err != nil {
 		t.Fatalf("读取本机配置失败: %v", err)

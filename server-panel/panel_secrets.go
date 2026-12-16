@@ -31,7 +31,7 @@ const panelSecretPrefix = "enc:v1:"
 func panelSecretKey() []byte {
 	dir, err := os.UserConfigDir()
 	if err != nil || strings.TrimSpace(dir) == "" {
-		dir = userConfigRoot()
+		dir = panelUserConfigRoot()
 	}
 	sum := sha256.Sum256([]byte("DreamBot-ServerPanel-v1|" + dir))
 	return sum[:]

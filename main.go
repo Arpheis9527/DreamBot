@@ -97,7 +97,7 @@ func main() {
 		if err := migrateLegacy(root); err != nil {
 			log.Printf("  旧账号迁移失败（忽略，继续）：%v", err)
 		}
-		*keyfile = groupVaultPath(root, firstGroup(root))
+		*keyfile = groupVaultPath(root, startupGroup(root))
 	}
 	if err := initializeVaultLocation(*keyfile); err != nil {
 		fallback := filepath.Join(userConfigRoot(), defaultGroupName, "keys.json")

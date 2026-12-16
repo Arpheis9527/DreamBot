@@ -1,4 +1,4 @@
-//go:build windows
+﻿//go:build windows
 
 package main
 
@@ -22,7 +22,7 @@ import (
 
 const (
 	pcUpdateManifest = "https://raterbot.site/dreambot/pc-version.json"
-	pcUpdateCode = 220
+	pcUpdateCode = 221
 )
 
 type pcManifest struct {

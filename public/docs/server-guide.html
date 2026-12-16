@@ -1,285 +1,219 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>服务器版上手指南 · DreamBot v2.1.0</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>服务器版上手指南 · DreamBot</title>
 <style>
-:root{
-  --bg:#f2f5f8; --card:#ffffff; --ink:#1d2939; --muted:#5b6b82; --faint:#8a97a8;
-  --brand:#1f5fa8; --brand-2:#0e7490; --brand-dark:#12324f; --lime:#c8ff45;
-  --line:#e3e8ef; --soft:#f6f8fb; --code-bg:#0f1b2b; --code-ink:#e6edf6;
-  --tip:#0f766e; --tip-bg:#ecfdf5; --warn:#b45309; --warn-bg:#fff7ed;
-  --info:#1d4ed8; --info-bg:#eff6ff; --key:#3f6212; --key-bg:#f3f8ea;
-  --danger:#b91c1c; --danger-bg:#fef2f2;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{
-  margin:0;background:var(--bg);color:var(--ink);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
-  font-size:15.5px;line-height:1.82;
-}
-a{color:var(--brand);text-decoration:none;overflow-wrap:anywhere}
-a:hover{text-decoration:underline}
-.topbar{
-  position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);
-  border-bottom:1px solid var(--line);backdrop-filter:blur(8px);
-}
-.topbar-inner{max-width:1000px;margin:0 auto;padding:9px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{font-weight:800;color:var(--brand-dark);font-size:14px;letter-spacing:.02em;white-space:nowrap}
-.brand .ver{font-weight:500;color:var(--faint);font-size:12px;margin-left:4px}
-.docnav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;align-items:center}
-.docnav a{font-size:12.5px;color:var(--muted);padding:4px 9px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
-.docnav a:hover{background:var(--soft);border-color:var(--line);text-decoration:none;color:var(--ink)}
-.docnav a.on{color:var(--brand);border-color:#c9dcf3;background:#eef5ff;font-weight:600}
-.docnav a.toplink{color:var(--brand);border-color:var(--line)}
-.doc{max-width:1000px;margin:22px auto 42px;padding:0 20px}
-.hero{
-  background:linear-gradient(135deg,#0d2a45 0%,#123f63 55%,#0e5d70 100%);
-  color:#fff;border-radius:18px;padding:30px 34px 26px;box-shadow:0 14px 36px rgba(15,40,70,.16);
-}
-.badge{display:inline-block;font-size:11.5px;letter-spacing:.08em;font-weight:700;color:#c8ff45;border:1px solid rgba(200,255,69,.45);background:rgba(200,255,69,.08);padding:3px 10px;border-radius:999px}
-.hero h1{font-size:30px;line-height:1.28;margin:12px 0 8px;letter-spacing:.01em;font-weight:800}
-.hero .subtitle{margin:0;color:#d3e2f2;font-size:15px;line-height:1.65;max-width:760px}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-.chips span{font-size:12px;color:#e7f0fa;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:3px 9px;border-radius:999px}
-.toc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px 10px;margin:18px 0 0;box-shadow:0 4px 18px rgba(15,40,70,.05)}
-.toc-title{font-size:12.5px;font-weight:800;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
-.toc ol{margin:0;padding-left:0;list-style:none;columns:2;column-gap:34px}
-.toc li{break-inside:avoid;margin:3px 0;font-size:13.5px;line-height:1.6}
-.toc a{color:var(--ink)}
-.toc a:hover{color:var(--brand)}
-.content{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 34px 30px;margin-top:16px;box-shadow:0 4px 18px rgba(15,40,70,.05)}
-h2{font-size:21px;line-height:1.4;color:var(--brand-dark);margin:30px 0 10px;padding-top:8px;border-top:1px solid var(--line);scroll-margin-top:64px;display:flex;align-items:baseline;gap:10px}
-h2:first-child{border-top:0;margin-top:14px;padding-top:0}
-h2 .hup{margin-left:auto;font-size:11.5px;font-weight:500;color:var(--faint);white-space:nowrap;flex:none}
-h2 .hup:hover{color:var(--brand);text-decoration:none}
-h3{font-size:16.5px;line-height:1.5;color:#163b5c;margin:22px 0 8px;scroll-margin-top:64px}
-h4{font-size:14.5px;margin:16px 0 6px;color:#24425f}
-p{margin:9px 0}
-ul,ol{margin:8px 0 10px;padding-left:24px}
-li{margin:5px 0}
-li::marker{color:var(--brand)}
-strong{color:#102338;font-weight:700}
-code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:.9em;background:#eef2f7;color:#123a5c;border:1px solid #e0e7f0;border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
-.callout{border-radius:12px;border:1px solid;padding:11px 14px 8px;margin:14px 0;font-size:14.5px}
-.callout-title{font-weight:800;font-size:13px;letter-spacing:.04em;margin-bottom:2px}
-.callout p{margin:5px 0 6px}
-.callout p.cb{padding-left:1.05em;text-indent:-1.05em;margin:3px 0}
-.callout.tip{background:var(--tip-bg);border-color:#bfe8dc;color:#134e4a}
-.callout.tip .callout-title{color:var(--tip)}
-.callout.warn{background:var(--warn-bg);border-color:#f6d8b8;color:#7c3a06}
-.callout.warn .callout-title{color:var(--warn)}
-.callout.info{background:var(--info-bg);border-color:#c9dcfb;color:#1e3a8a}
-.callout.info .callout-title{color:var(--info)}
-.callout.key{background:var(--key-bg);border-color:#d6e6c5;color:#365314}
-.callout.key .callout-title{color:var(--key)}
-.callout.danger{background:var(--danger-bg);border-color:#f3c6c6;color:#7f1d1d}
-.callout.danger .callout-title{color:var(--danger)}
-.codeblock{background:var(--code-bg);border-radius:12px;overflow:hidden;margin:12px 0;border:1px solid #1d2d42}
-.codebar{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8fa3bb;padding:6px 14px;background:#0a1420;border-bottom:1px solid #1b2b40;font-family:ui-monospace,Consolas,monospace}
-.codeblock pre{margin:0;padding:12px 14px;overflow-x:auto;color:var(--code-ink);font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;font-size:12.8px;line-height:1.65;tab-size:2}
-.codeblock code{background:none;border:0;padding:0;color:inherit;font-size:inherit;overflow-wrap:normal;white-space:pre}
-.table-wrap{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:10px}
-table{width:100%;border-collapse:collapse;font-size:13.8px;line-height:1.65;background:#fff}
-th,td{padding:8px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
-th:last-child,td:last-child{border-right:0}
-tr:last-child td{border-bottom:0}
-th{background:#eef4fb;color:#173f63;font-weight:700;white-space:nowrap}
-tbody tr:nth-child(even) td{background:#fafcfe}
-.sources{list-style:none;margin:8px 0 0;padding:0;counter-reset:src}
-.sources li{counter-increment:src;position:relative;padding:8px 0 8px 32px;border-bottom:1px dashed var(--line);font-size:13.5px;line-height:1.65}
-.sources li:last-child{border-bottom:0}
-.sources li::before{content:counter(src);position:absolute;left:0;top:9px;width:22px;height:22px;line-height:22px;text-align:center;background:#eef4fb;color:var(--brand);border-radius:50%;font-size:11.5px;font-weight:700}
-.src-label{font-weight:700;color:#182c42}
-.src-url{display:inline-block;word-break:break-all;font-family:ui-monospace,Consolas,monospace;font-size:12.3px;margin:2px 0;line-height:1.55}
-.src-note{display:block;color:var(--muted);font-size:12.3px;margin-top:2px}
-.docfoot{margin-top:18px;color:var(--faint);font-size:12.3px;line-height:1.7;text-align:center;padding:0 10px}
-.docfoot a{color:var(--muted)}
-.backtop{
-  position:fixed;right:18px;bottom:18px;z-index:30;background:var(--brand);color:#fff;
-  font-size:12.5px;font-weight:700;padding:8px 13px;border-radius:999px;
-  box-shadow:0 6px 18px rgba(20,60,100,.28);text-decoration:none;
-}
-.backtop:hover{background:var(--brand-dark);text-decoration:none}
-@media (max-width:760px){
-  body{font-size:15px}
-  .doc{padding:0 12px;margin-top:12px}
-  .hero{padding:22px 18px 20px;border-radius:14px}
-  .hero h1{font-size:24px}
-  .hero .subtitle{font-size:14px}
-  .toc ol{columns:1}
-  .content{padding:4px 16px 22px;border-radius:14px}
-  h2{font-size:19px;margin-top:24px}
-  h2 .hup{display:none}
-  h3{font-size:15.5px}
-  .topbar-inner{padding:8px 12px;gap:6px}
-  .brand{flex:0 0 100%}
-  .docnav{margin-left:0;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
-  .docnav a{font-size:12px}
-  .table-wrap{margin-left:-2px;margin-right:-2px}
-  table{font-size:13px;min-width:560px}
-  .backtop{right:10px;bottom:10px;padding:7px 11px;font-size:12px}
-  .sources li{padding-left:28px}
-}
-@media print{
-  html{scroll-behavior:auto}
-  body{background:#fff;font-size:10.5pt;line-height:1.65}
-  .topbar,.backtop,h2 .hup{display:none !important}
-  .doc{max-width:none;margin:0;padding:0}
-  .hero{background:#fff;color:#000;border:1px solid #c9d2dd;box-shadow:none;border-radius:0;padding:16px 0 12px}
-  .hero .badge{color:#1f5fa8;border-color:#9bb9dc;background:#fff}
-  .hero .subtitle{color:#333}
-  .chips span{color:#333;background:#fff;border-color:#c9d2dd}
-  .toc,.content{box-shadow:none;border:0;border-radius:0;padding:0;margin:10px 0 0}
-  .toc{page-break-after:always}
-  .content{padding-top:0}
-  h2{page-break-after:avoid;border-top:1px solid #c9d2dd}
-  h3,h4{page-break-after:avoid}
-  .callout,.codeblock,table,li{page-break-inside:avoid}
-  .codeblock{background:#f6f8fb;border-color:#c9d2dd}
-  .codebar{background:#eef2f7;color:#445;border-color:#c9d2dd}
-  .codeblock pre{color:#111;font-size:9pt}
-  .codeblock code{color:#111}
-  article a[href^="http"]:not(.src-url)::after{content:" (" attr(href) ")";font-size:85%;color:#475569;word-break:break-all}
-  .callout{color:#111}
-}
+  :root{--bg:#06080b;--panel:#0c1016;--line:#1b222b;--ink:#e9edf1;--dim:#a7b0bb;--faint:#77808b;--lime:#c8ff45;--blue:#7ab8ff;--amber:#ffc95c;--red:#ff7a6a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif;padding:24px 20px 60px}
+  .wrap{max-width:960px;margin:0 auto}
+  h1{font:700 22px/1.4 "Segoe UI",sans-serif;color:var(--lime);margin:8px 0 6px}
+  .sub{color:var(--faint);font-size:13px;margin-bottom:18px}
+  h2{font-size:17px;margin:28px 0 8px;padding-left:10px;border-left:3px solid var(--lime)}
+  h3{font-size:14.5px;margin:18px 0 6px;color:#dfe6ee}
+  p,li{color:var(--dim)}
+  a{color:var(--blue);text-decoration:none;word-break:break-word}
+  a:hover{text-decoration:underline}
+  .card{background:linear-gradient(180deg,#0d1117,#090c11);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:14px 0}
+  code{background:#04060a;border:1px solid #1b222b;border-radius:4px;padding:2px 6px;font:13px ui-monospace,Consolas,monospace;color:#cfe3ff;word-break:break-all}
+  pre{background:#04060a;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font:13px/1.6 ui-monospace,Consolas,monospace;color:#c3c9d1}
+  .tip{background:rgba(255,201,92,.08);border:1px solid rgba(255,201,92,.3);border-radius:8px;padding:10px 13px;color:#ffe1ab;font-size:13.5px;margin:12px 0}
+  .info{background:rgba(122,184,255,.07);border:1px solid rgba(122,184,255,.25);border-radius:8px;padding:10px 13px;color:#cfe1f5;font-size:13.5px;margin:12px 0}
+  .ok{color:var(--lime)} .red{color:var(--red)}
+  ol,ul{padding-left:22px}
+  .docnav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:13px}
+  .docnav a{padding:5px 10px;border:1px solid var(--line);border-radius:6px;color:#cfd4da}
+  .docnav a.on{border-color:rgba(200,255,69,.45);color:var(--lime)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .chips span{font-size:12px;border:1px solid #26303c;border-radius:99px;padding:2px 9px;color:#aab2bc}
+  .toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;margin:10px 0}
+  .table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+  .table th,.table td{border:1px solid #1f2731;padding:7px 9px;text-align:left;vertical-align:top}
+  .table th{background:#0b1016;color:#aab2bc;font-weight:600}
+  footer{margin-top:34px;color:var(--faint);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
 </style>
 </head>
-<body id="top">
-<header class="topbar">
-  <div class="topbar-inner">
-    <span class="brand">DreamBot<span class="ver">v2.1.0 · 教程文档</span></span>
-    <nav class="docnav" aria-label="文档导航"><a href="bot.html">创建 Bot 教程</a><a href="domain.html">域名与代理教程</a><a href="server-guide.html" class="on">服务器版上手指南</a><a href="#top" class="toplink">↑ 返回顶部</a></nav>
+<body><a id="top"></a>
+<div class="wrap">
+  <nav class="docnav" aria-label="文档导航"><a href="bot.html">创建 Bot 教程</a><a href="domain.html">域名与代理教程</a><a href="server-guide.html" class="on">服务器版上手指南</a><a href="#top">↑ 返回顶部</a></nav>
+  <h1>DreamBot 服务器版上手指南（独立操作面板）</h1>
+  <div class="sub">从零到服务器开跑 · 适用于 DreamBot v2.1.1 + 独立服务器操作面板 v1.0.0 · 整理日期 2026-12-17</div>
+  <div class="chips"><span>本地 DreamBot.exe 不变</span><span>服务器面板是独立程序</span><span>服务器版包含全部本地功能</span></div>
+
+  <div class="toc">
+    <a href="#s1">1 两个程序的区别</a><a href="#s2">2 准备服务器</a><a href="#s3">3 首次向导</a><a href="#s4">4 部署做了什么</a><a href="#s5">5 主界面与按钮</a><a href="#s6">6 完整功能与合约重部署</a><a href="#s7">7 账户组/限号/同步</a><a href="#s8">8 推送与报表</a><a href="#s9">9 域名</a><a href="#s10">10 旧布局</a><a href="#s11">11 排错与安全</a>
   </div>
-</header>
-<main class="doc">
-  <header class="hero">
-    <div class="badge">DreamBot v2.1.0 · 教程 03</div>
-    <h1>服务器版上手指南</h1>
-    <p class="subtitle">从阿里云开服务器，到 DreamBot「服务器」面板部署、新版合约、每日自动运行、推送与结果拉取</p>
-    <div class="chips"><span>适用版本：DreamBot v2.1.0（Windows 桌面版，含服务器版操作面板）</span><span>整理日期：2026-12-16</span><span>配套文档：《创建 Bot 教程》《域名与代理教程》</span></div>
-  </header>
-  <nav class="toc" aria-label="本文目录">
-    <div class="toc-title">本文目录</div>
-    <ol><li><a href="#sec-3">一、开始前准备</a></li><li><a href="#sec-9">二、面板入口与界面总览</a></li><li><a href="#sec-19">三、第 1–2 区：服务器与本机公钥</a></li><li><a href="#sec-26">四、第 3 区：账户组</a></li><li><a href="#sec-39">五、第 4 区：账户解锁密码</a></li><li><a href="#sec-42">六、第 5 区：自动推送（DeBox / Telegram，可选）</a></li><li><a href="#sec-50">七、第 6 区：开跑时间与开始部署</a></li><li><a href="#sec-70">八、首次部署后必做：重新部署新版合约并完成委托（新服务器）</a></li><li><a href="#sec-75">九、主界面操作说明</a></li><li><a href="#sec-81">十、每日自动运行与通知</a></li><li><a href="#sec-83">十一、打开服务器网页版（SSH 隧道）与拉取结果</a></li><li><a href="#sec-92">十二、安全与日常维护</a></li><li><a href="#sec-94">十三、常见问题</a></li><li><a href="#sec-96">十四、原文链接与获取日期</a></li></ol>
-  </nav>
-  <article class="content">
-    <div class="callout info"><div class="callout-title">读前须知</div><p>本指南依据 DreamBot v2.1.0 的服务器版操作面板（<code>server-panel.html</code> + <code>server-panel.js</code>）与后端实现（<code>panel.go</code>、<code>panel_deploy.go</code>、<code>panel_layout.go</code>、<code>panel_secrets.go</code>、<code>notify.go</code>、<code>daily.go</code> 等）整理，<strong>按钮名称与流程以你当前软件实际界面为准</strong>。面板通过 SSH 管理一台 Linux（推荐 Ubuntu 22.04 / 24.04）服务器：它会安装程序、同步加密后的账户组、配置 systemd 服务与每日 01:00（北京时间）任务，并在任务开始 / 完成 / 异常时把<strong>文字通知</strong>推送到 DeBox 群或 Telegram。</p><p>请记住安全边界：服务器上只放<strong>加密后的 keys.json</strong>；解锁口令单独存放在服务器的 <code>/opt/dreambot/password</code>，不与账户组数据目录混放。但 root 被攻破 + 口令泄露仍可能导致账户资产风险，请使用干净服务器、强密码、开启 2FA、只开必要端口，并控制资金规模。</p></div>
-    <div class="callout key"><div class="callout-title">全程四件事 + 两个必看</div><p><strong>服务器（含公钥）→ 账户组 → 解锁密码 → bot 推送（可选）</strong>，设好每天开跑时间后点「开始部署到服务器」。部署成功后有两件事要特别注意：① <strong>新服务器首次部署后，要到服务器网页版重新部署一份新版合约，再「一键开始 / 委托」</strong>（见第八节）；② <strong>限号名单 <code>play-only.json</code> 会随组上传</strong>，没有它就会打该组全部账号（见 4.3 节）。</p></div>
-    <h2 id="sec-1">一、开始前准备<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <h3>1.1 你需要什么</h3>
-    <ul><li class="d0">阿里云账号（完成实名认证）和一个可用的支付方式。</li><li class="d0">一台 Linux 服务器：<strong>Ubuntu 22.04 / 24.04</strong>（Debian 等支持 systemd 的系统也可），<strong>1 核 1G 起步</strong>可跑，2 核 2G 更稳；系统盘建议 20G 以上；能 SSH 登录 root。</li><li class="d0">本机已安装 DreamBot v2.1.0，并在本地建好账户组、验证过解锁密码、至少本机跑通过一次。</li><li class="d0">一个能接收通知的群（可选）：DeBox Bot 或 Telegram Bot，创建方法见<a href="bot.html">《创建 Bot 教程》</a>。</li><li class="d0">主号准备足够的 Gas：首次部署到新服务器后，需要在服务器网页版里<strong>重新部署新版合约并委托账号</strong>，这些链上操作要花 Gas（POL 等）。</li><li class="d0">网络要求：<strong>本机</strong>能访问 DreamBot 的更新源（面板先在本机下载 Linux 主程序再上传）；<strong>服务器</strong>能出网访问 Polygon RPC、DeBox / Telegram API（按你配置的推送平台）。</li></ul>
-    <h3>1.2 购买阿里云轻量应用服务器</h3>
-    <ol><li class="d0">打开 <code>https://www.aliyun.com/product/swas</code>（面板第 1 区的大按钮「第一次使用？点这里创建你的第1台浏览器」也会打开这个页面）。</li><li class="d0">选择<strong>地域</strong>：中国内地延迟低，但若以后要用域名 + 80/443 建站/接收 Webhook，通常需要 ICP 备案；不想备案可选香港/海外地域（见<a href="domain.html">《域名与代理教程》</a>）。</li><li class="d0">选择<strong>镜像</strong>：系统镜像 → <strong>Ubuntu 22.04 或 24.04</strong>；套餐按 1 核 1G / 2 核 2G 选择，系统盘 20G 以上；购买时长按需。</li><li class="d0">购买后进入轻量应用服务器控制台：记录<strong>公网 IP</strong>；首次使用需要<strong>设置或重置 root 密码</strong>（阿里云轻量实例没有默认密码），设置一个强密码并保存好。</li><li class="d0"><strong>防火墙/安全组</strong>：默认放行 22 即可；<strong>不要放行 8910 / 8911</strong>（服务器网页版只监听服务器本机，通过 SSH 隧道访问）；只有做域名/HTTPS 时才放行 80/443。</li><li class="d0">可选自检：在控制台用「远程连接」或用 SSH 客户端执行 <code>ssh root@服务器IP</code>，能登录即可。</li></ol>
-    <div class="callout key"><div class="callout-title">服务器要求小结</div><p>Ubuntu/Debian + systemd + root + SSH 22。面板部署时会检查当前用户是否为 root、服务器是否有 systemd；不满足会直接报错。不要让服务器跑来源不明的镜像或脚本；只用干净服务器。</p></div>
-    <h2 id="sec-2">二、面板入口与界面总览<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <h3>2.1 怎么进入服务器面板</h3>
-    <ul><li class="d0">打开 DreamBot 桌面版，切到顶部/主导航的「<strong>服务器</strong>」tab，内嵌页面即「DREAMBOT 服务器版操作面板」。</li><li class="d0">本地钱包尚未解锁时，锁屏页也有「<strong>服务器版操作面板 →（本地未解锁也能进）</strong>」入口，可先管理服务器；真正的部署 / 校验仍需要输入账户解锁密码。</li><li class="d0">面板顶部有「← 返回本地功能（开始 / 设置）」；右侧显示版本号（如 v2.1.0）。</li><li class="d0">面板会自动探测服务器布局：<strong>新布局</strong>（新服务器部署后产生）与<strong>旧布局</strong>（现有生产服务器）都能管理；详见 7.4 节。</li></ul>
-    <h3>2.2 首次设置向导（按 6 个分区填写）</h3>
-    <p>首次进入会看到设置向导。虽然常被概括为「四步」，实际界面按下面顺序分区，核心是<strong>服务器、账户组、解锁密码、bot 推送</strong>四件事，公钥和开跑时间也在这里设置：</p>
-    <ol><li class="d0"><strong>服务器</strong>（服务器 IP、SSH 用户、SSH 端口、服务器密码，可勾选「记住服务器密码」）</li><li class="d0"><strong>本机公钥</strong>（获取本机部署公钥与私钥路径，用于 SSH 免密登录）</li><li class="d0"><strong>账户组</strong>（勾选本地账户组，也可扫描/读取路径、导入、新建）</li><li class="d0"><strong>账户解锁密码</strong>（「确认并锁定」，部署时上传）</li><li class="d0"><strong>自动推送（DeBox / Telegram，可选）</strong>（含「保存推送配置」按钮）</li><li class="d0"><strong>每天自动开跑时间</strong>（默认 01:00），以及「开始部署到服务器」/「完成（跳过推送，稍后部署）」</li></ol>
-    <p>向导信息默认保存在本机，下次打开自动读取；<strong>解锁密码只在内存使用、本机不保存（不落盘）</strong>，确认可解锁后才随部署上传。服务器密码只有勾选「记住服务器密码」才保存到本机配置（本机保存的服务器密码与 Bot 凭证会加密，换机器/换用户后可能需重填）。</p>
-    <h3>2.3 部署完成后的主界面</h3>
-    <p>部署成功后会自动进入主界面，包含：</p>
-    <ul><li class="d0"><strong>顶部操作区</strong>：「＋ 添加服务器」「重新打开设置向导」「刷新」「保存推送配置」；下方是「保存目录（留空=默认下载目录）」输入框和「拉取结果默认放到」提示。</li><li class="d0"><strong>服务器列表</strong>：每台服务器显示 IP、SSH 用户、当前服务器标记、运行状态徽标、每天开跑时间、上次部署时间、已部署账户组，以及「设为当前 / 编辑 / 测试连接 / 查看状态 / 打开服务器网页版 / 启动服务 / 停止 / 重启服务 / 开始今日任务 / 全组归集 / 拉取结果 / 同步账户组与密码 / 删除」按钮。</li><li class="d0"><strong>本地账户组列表</strong>：可选择要同步到服务器的组（可多选，也可用下拉快速单选；修改后自动保存；最终以向导/同步时勾选的组为准）；表格显示组名、账号数、主号、状态、路径；旁边有「管理账户组（扫描 / 导入 / 新建）」。</li><li class="d0"><strong>教程与帮助</strong>：机器人推送创建教程（<code>/docs/bot.html</code>）、域名注册 + 反向代理教程（<code>/docs/domain.html</code>）。</li></ul>
-    <h2 id="sec-3">三、第 1–2 区：服务器与本机公钥<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <h3>3.1 填写服务器信息</h3>
-    <ol><li class="d0">还没有服务器：点击大按钮「<strong>第一次使用？点这里创建你的第1台浏览器</strong>」，按第一节购买；已有服务器时可点「需要新服务器？阿里云轻量」。买好后回到面板填写。</li><li class="d0"><strong>服务器 IP</strong>：填公网 IP（多台服务器时用下拉选择，或选「＋ 新增服务器…」；只有一台时直接填 IP）。</li><li class="d0"><strong>SSH 用户</strong>：默认 <code>root</code>。面板部署要求 root 用户；用其他用户会报错。</li><li class="d0"><strong>SSH 端口</strong>：默认 <code>22</code>（改了 sshd 端口才需要改）。</li><li class="d0"><strong>服务器密码</strong>：阿里云 root 密码。默认掩码显示，可点右侧眼睛查看；勾选「记住服务器密码」会保存到本机配置（不勾选只在本次运行内存里，重启 DreamBot 后需重填）。公共电脑不要勾选。</li></ol>
-    <h3>3.2 本机公钥</h3>
-    <ol><li class="d0">点击「<strong>不知道怎么获取？点这里获取</strong>」：面板会自动生成/读取一对 SSH 部署专用密钥（Ed25519）并填入公钥，同时显示私钥路径；第一次会自动生成密钥对。</li><li class="d0">可点「复制」复制公钥。私钥只保存在本机（Windows 通常为 <code>%APPDATA%\DreamBot\panel\id_ed25519</code>，以面板显示为准），不会上传。</li><li class="d0">部署时，面板会通过你填的 root 密码连接服务器，把本机公钥追加到服务器的 <code>~/.ssh/authorized_keys</code>，并验证公钥登录成功。<strong>首次部署需要 root 密码（或服务器上已经装好这把公钥）</strong>；部署成功后，后续操作优先用公钥免密登录。</li><li class="d0">公钥安装失败的常见原因：服务器 sshd 禁止 root 登录或禁止公钥认证、<code>~/.ssh</code> 权限不对、密码错误。可先用 SSH 客户端手动测试 <code>ssh root@服务器IP</code>；实在不行，把面板显示的公钥手动追加到服务器的 <code>~/.ssh/authorized_keys</code>（<code>~/.ssh</code> 权限 700，<code>authorized_keys</code> 权限 600）。</li></ol>
-    <h3>3.3 测试连接（可先做）</h3>
-    <p>部署前或部署后都可以在服务器卡片点「<strong>测试连接</strong>」。它只做 SSH 检查和读取信息，不改服务器：显示 SSH 是否连通、主机名、内核、是否有 systemd、<code>dreambot</code> 服务状态、服务器布局（新/旧/未检测到）、数据目录与报表目录、接口端口、访问令牌是否存在、<code>/opt/dreambot</code> 下的程序文件、本机公钥是否已安装。<strong>测试连接不会读取或输出访问令牌 / 密码</strong>，也不依赖 DreamBot 服务是否在运行。</p>
-    <h2 id="sec-4">四、第 3 区：账户组<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <h3>4.1 扫描、读取、导入与新建</h3>
-    <ol><li class="d0">面板默认从本地 <code>data</code> 目录读取账户组；列表每项显示组名、账号数、主号和标签（本地 / 外部路径；空组标记「空组」且不可选）。</li><li class="d0">勾选要部署的组（可多选；「全选」会跳过空组，「全不选」清空；也可用「快速单选账户组」下拉）。</li><li class="d0">「<strong>指定路径扫描 / 读取 / 重新导入组</strong>」：</li></ol>
-    <ul><li class="d1">输入一个目录（如 <code>D:\FunBot\data</code>）或单个 <code>keys.json</code> 路径；</li><li class="d1">「<strong>扫描 / 读取路径</strong>」：扫描目录下所有含 <code>keys.json</code> 的组，或读取单个组；读取后加入列表并自动勾选；</li><li class="d1">「<strong>导入到本地组</strong>」：把源组复制到本地 <code>data/&lt;组名&gt;</code>；</li><li class="d1">「<strong>新建组</strong>」：新建一个本地组（可同时从指定路径导入 keys）；</li><li class="d1">勾选「同名组允许覆盖」后，导入/新建可覆盖本地同名组。若扫描到的外部组与本地已有组同名但路径不同，会自动改名为「原名-外部」（重名再加数字后缀），并登记为外部路径组，避免选错本地组。</li></ul>
-    <ol><li class="d0">建议：先在本地把组建好、验证能解锁、跑通一次再部署；<strong>每次部署会用当前勾选的组替换服务器上的 <code>/var/lib/dreambot/data/</code></strong>（服务器上已有的收益 xlsx 不会被清掉）。</li></ol>
-    <h3>4.2 组目录里会一起上传的文件</h3>
-    <p>部署时，除了加密后的 <code>keys.json</code> 与 <code>keys.json.settings.json</code>，组目录里如果存在以下文件，也会一并上传到服务器 <code>/var/lib/dreambot/data/&lt;组&gt;/</code>：</p>
-    <ul><li class="d0"><code>play-only.json</code>：<strong>限号名单</strong>（见 4.3）；</li><li class="d0"><code>收益基线.json</code>、<code>收益账本.json</code>、<code>统计元数据.json</code>：收益基线与统计相关数据。</li></ul>
-    <p>「导入到本地组 / 新建组」也会复制这些附加文件。<strong>服务器上不会收到明文私钥</strong>；<code>keys.json</code> 本身是加密的；解锁口令不在组目录里。</p>
-    <h3>4.3 限号名单 play-only.json（重要）</h3>
-    <ul><li class="d0">如果本地账户组目录里有 <code>play-only.json</code>，它会随部署一起上传到服务器；<strong>服务器只打名单内的账号</strong>，其余账号即使在该组里也会暂停。</li><li class="d0">如果<strong>没有</strong>该文件，服务器会打该组的<strong>全部账号</strong>。部署日志会明确提示：<code>组「…」未带限号名单（play-only.json），部署后将打全部账号；如需限号请先在本地该组目录放好 play-only.json 再重新部署</code>。</li><li class="d0">文件格式（与程序一致）：<code>{"addresses":["0x地址1","0x地址2", ...]}</code>。名单里的地址必须在链上名册 / 该组账号中，否则会报 <code>play-only.json 里的账号都不在名册，请检查名单</code>。</li><li class="d0">修改名单后，需要重新「同步账户组与密码」把新文件上传到服务器。</li><li class="d0">以当前常见分组为例：<strong>孙总1组 = 全部账号；钱总1/2/3组 = 每组 24 个</strong>（具体以你本地账户组列表和 <code>play-only.json</code> 为准）。</li></ul>
-    <h3>4.4 多组、暂停状态与部署替换</h3>
-    <div class="callout warn"><div class="callout-title">多组与暂停状态</div><p class="cb">• 选中多个组时，它们必须使用<strong>同一个解锁密码</strong>（当前版本部署只上传一份 <code>/opt/dreambot/password</code>）；密码不同的组请先统一密码，或分批部署。</p><p class="cb">• 如果某个组的设置是「暂停参赛（只监控）」，部署日志会提示；该组在服务器上不会自动开跑，需要到服务器网页版里取消暂停。</p><p class="cb">• 服务器运行多组时，每日任务会一次跑完数据目录下所有<strong>未暂停</strong>的组（等同 PC 端的「一键全组」）；限号名单对每组分别生效。</p></div>
-    <h2 id="sec-5">五、第 4 区：账户解锁密码<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <ol><li class="d0">输入你在本机解锁账户组用的密码（默认掩码显示，可点眼睛核对）。</li><li class="d0">点击「<strong>确认并锁定</strong>」：面板会用<strong>所有勾选的账户组</strong>逐个验证该密码（不是只验第一个）。全部通过后输入框锁定，按钮变为「重填密码」；只要有一组失败，会列出失败组并拒绝上传，部署不会继续。</li><li class="d0">修改账户组后，已锁定的密码会自动失效（提示「账户组已变更，请重新点『确认并锁定』」）；「重填密码」可重新输入。</li><li class="d0"><strong>解锁密码只在内存使用、本机不保存（不落盘）</strong>；确认后才会随部署上传到服务器 <strong><code>/opt/dreambot/password</code></strong>（权限 0400，属主为服务专用用户 <code>dreambot</code>，与账户组目录 <code>/var/lib/dreambot/data/</code> <strong>分开存放</strong>），供服务无人值守自动解锁。服务器登录密码同理：只有勾选「记住服务器密码」才会保存到本机配置。</li><li class="d0">「同步账户组与密码」/重新部署时会要求重新输入并锁定解锁密码；选中的组不能解锁会直接停止，不会上传任何东西。</li></ol>
-    <div class="callout warn"><div class="callout-title">安全边界（务必读）</div><p>服务器上只有加密后的密钥库；但解锁口令必须存在服务器上才能无人值守自动跑。<strong>root 被攻破 + 口令泄露 = 账户资产风险</strong>。请使用强 root 密码或仅密钥登录、只开 22 端口、开启阿里云 2FA、只用干净服务器，并只把可承受损失的账户组放上去。不要把 <code>/opt/dreambot/password</code>、<code>/var/lib/dreambot/data</code> 或 keys 文件发给别人或上传公开仓库。</p></div>
-    <h2 id="sec-6">六、第 5 区：自动推送（DeBox / Telegram，可选）<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <ul><li class="d0"><strong>DeBox Bot Token（App Key）</strong>：填 BotMother 里该 Bot 的 <strong>App Key</strong>（即 API Key；不是 App Secret、不是 Webhook Key）。</li><li class="d0"><strong>DeBox 群 ID（Group ID）</strong>：填群 gid（如 <code>cc0onr82</code>，从群分享链接的 <code>id</code> 参数获取）。</li><li class="d0"><strong>Telegram Bot Token</strong>：填 @BotFather 返回的 token。</li><li class="d0"><strong>Telegram Chat ID</strong>：填群聊负数 ID（如 <code>-1001234567890</code>）或私聊正数 ID。</li></ul>
-    <p>只填一个平台也能工作；<strong>Telegram 留空 = 跳过</strong>；都不填则只打局、不推送。第 5 区有「<strong>第一次使用，点击这里开始创建bot</strong>」（打开本地教程页面 <code>/docs/bot.html</code>）和「<strong>域名 / 反代教程</strong>」（打开 <code>/docs/domain.html</code>）两个按钮。</p>
-    <h3>6.1 「保存推送配置」怎么生效</h3>
-    <p>「<strong>保存推送配置</strong>」会先把配置保存到本机，再写入当前服务器，<strong>不需要重新部署</strong>：</p>
-    <ul><li class="d0"><strong>新布局</strong>：写入 <code>/opt/dreambot/dreambot.env</code>（<code>DREAMBOT_DEBOX_KEY</code>、<code>DREAMBOT_DEBOX_GROUP</code>、<code>DREAMBOT_TG_TOKEN</code>、<code>DREAMBOT_TG_CHAT</code>）。为避免打断正在跑的任务，面板<strong>不会自动重启</strong>服务；写入后请点服务器卡片的「<strong>重启服务</strong>」使新配置生效（或等下次重启）。</li><li class="d0"><strong>旧布局</strong>：写入 <code>/opt/dreambot/tg.env</code>（<code>TG_BOT_TOKEN</code>、<code>TG_CHAT_ID</code>）与 <code>/opt/dreambot/debox.env</code>（<code>DEBOX_APP_KEY</code>、<code>DEBOX_GROUP_ID</code>），保留其它行（如 WEB_DIR、BASE_URL）；旧布局的报表脚本（cron 每 5 分钟）下次运行会读取新配置，不需要重启 <code>dreambot</code> 服务。</li><li class="d0"><strong>首次使用</strong>：必须先在向导里完成「开始部署到服务器」（服务器上还没有 DreamBot 布局时，保存推送配置会提示先部署或先保存服务器信息）。之后改推送，直接点「保存推送配置」即可，无需重新部署。</li><li class="d0">如果两个平台都改成留空：当前版本「保存推送配置」会提示没有可写入项；此时可重新打开设置向导清空后部署，或联系维护者处理。</li></ul>
-    <h3>6.2 推送的内容与边界</h3>
-    <ul><li class="d0">服务器在<strong>任务开始、任务完成、任务异常</strong>时主动发送<strong>文字通知</strong>（例如「开始全组代打」「开始打局」「任务完成（…），入场 N 个」「任务异常（…）」；前缀为 <code>DreamBot</code> + 网络名；具体以实际收到为准）。配置了两个平台就都发，只配一个就发一个。</li><li class="d0"><strong>内置推送不是收益表推送</strong>：它不会自动把收益表截图发到群里。<strong>如需像 PC 端那样把收益表截图自动推群，需额外配置报表脚本（当前面板的一键部署未包含，后续版本可能补上）。</strong> 下载包 <code>server-kit/scripts/</code> 内有报表相关脚本（如 <code>dream_report.py</code> 等），面板不会自动安装或配置它们，使用前需按脚本说明/维护者指引另行配置（组名、路径、环境变量可能需按实际修改）。旧布局服务器若原本已装有报表脚本 / cron，会继续按原脚本运行。</li><li class="d0">机器人必须在目标群内；DeBox 免费发送接口有分钟额度（普通账号 5 条 / 滚动 60 秒等），通知频次低一般不受影响；Telegram 在部分网络下需要服务器能访问 <code>api.telegram.org</code>，否则推送会失败。</li></ul>
-    <h2 id="sec-7">七、第 6 区：开跑时间与开始部署<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <h3>7.1 设置每天自动开跑时间</h3>
-    <ul><li class="d0">默认 <strong>01:00</strong>，面板提示「服务器时区按北京时间（UTC+8）触发每日任务」；可改成其他时间（格式 HH:MM）。</li><li class="d0">也可以在服务器网页版里手动开始；定时逻辑由服务器程序内置，不依赖你的电脑开机。</li></ul>
-    <h3>7.2 开始部署</h3>
-    <p>点击「<strong>开始部署到服务器</strong>」。也可以先点「<strong>完成（跳过推送，稍后部署）</strong>」保存设置，之后在服务器列表里点「同步账户组与密码」再部署。部署日志显示在页内，通常依次出现：</p>
-    <ol><li class="d0">连接服务器 / SSH 已连接；</li><li class="d0">安装本机 SSH 公钥到服务器 → 公钥登录验证通过；</li><li class="d0">检查最新服务器版主程序 → 下载或使用缓存 → 主程序就绪（约 10+ MB）；</li><li class="d0">上传主程序到服务器；</li><li class="d0">已上传 N 个账户组、解锁密码和推送配置（如已填写）；</li><li class="d0">安装 systemd 服务并启动 → 服务已启动；</li><li class="d0">部署完成，服务运行中。</li></ol>
-    <p>部署过程会校验：当前用户是 root、服务器有 systemd、本机已选至少一个非空账户组、解锁密码能解锁所有选中组、推送配置不含空白等。<strong>首次部署通常需要 1–3 分钟</strong>（取决于本机下载与上传速度），期间保持网络和 DreamBot 开启。</p>
-    <div class="callout warn"><div class="callout-title">部署会替换什么</div><p>部署会以当前勾选的账户组为准，<strong>替换服务器上的 <code>/var/lib/dreambot/data/</code> 目录和 <code>/opt/dreambot/password</code></strong>，并重启 <code>dreambot.service</code>；服务器上已有的收益 xlsx / 报表（位于数据目录之外）会保留。部署上传的组设置里带有本地记录的合约地址等信息；若服务器刚部署过新版合约，重新部署 / 同步前请留意本地旧设置可能覆盖服务器合约配置（见第八节注意点）。若服务器原本是旧布局，部署会安装新布局并停止旧服务，详见 7.4。</p></div>
-    <h3>7.3 新服务器上实际落盘了什么</h3>
-    <p>以部署日志和实际服务器环境为准，<strong>新布局</strong>典型如下：</p>
-    <div class="table-wrap"><table><thead><tr><th>路径 / 对象</th><th>内容</th><th>说明</th></tr></thead><tbody><tr><td><code>/opt/dreambot/DreamBot</code></td><td>Linux 版主程序</td><td>权限 0755</td></tr><tr><td><code>/opt/dreambot/password</code></td><td>账户解锁口令</td><td>权限 0400，属主 <code>dreambot</code>；与账户组目录分开</td></tr><tr><td><code>/opt/dreambot/dreambot.env</code></td><td>推送配置（DeBox / Telegram 环境变量）</td><td>权限 0600；未配置推送时不生成</td></tr><tr><td><code>/var/lib/dreambot/data/&lt;组&gt;/keys.json</code></td><td>加密后的密钥库</td><td>权限 0600，属主 <code>dreambot</code>；每次部署替换整个 <code>data</code> 目录</td></tr><tr><td><code>/var/lib/dreambot/data/&lt;组&gt;/keys.json.settings.json</code></td><td>组设置（若本地存在）</td><td>含暂停状态等</td></tr><tr><td><code>/var/lib/dreambot/data/&lt;组&gt;/play-only.json</code> 等</td><td>限号名单、收益基线/账本、统计元数据（若本地存在）</td><td>只打名单内的号；没有名单则打全部账号</td></tr><tr><td><code>/var/lib/dreambot/.token</code></td><td>服务器网页版访问令牌</td><td>「打开服务器网页版」的 URL 带 <code>?t=&lt;token&gt;</code></td></tr><tr><td><code>/etc/systemd/system/dreambot.service</code></td><td>systemd 服务</td><td>开机自启、崩溃自动重启</td></tr><tr><td><code>/var/lib/dreambot/</code> 下的 <code>*.xlsx</code>、<code>*.log</code></td><td>收益记录、运行日志</td><td>重新部署不会清掉；「拉取结果」会带走</td></tr><tr><td>系统用户 <code>dreambot</code></td><td>运行服务的专用账号</td><td>不可登录 shell，home 为 <code>/var/lib/dreambot</code></td></tr></tbody></table></div>
-    <p>服务大致按以下方式启动（以 <code>/etc/systemd/system/dreambot.service</code> 实际内容为准）：</p>
-    <div class="codeblock"><div class="codebar">bash</div><pre><code>/opt/dreambot/DreamBot -server \
-  -keys /var/lib/dreambot/data/&lt;第一个勾选的组&gt;/keys.json \
-  -password-file /opt/dreambot/password \
-  -daily-at 01:00 -idle-lock 0 -token-file /var/lib/dreambot/.token</code></pre></div>
-    <p>即使 <code>-keys</code> 指向第一个组，只要数据目录下有多个未暂停的组，每日任务会按「多组模式」一次跑完所有组（等同「一键全组」）。部署完成后会读取 <code>/var/lib/dreambot/.token</code> 并确认服务处于 active。</p>
-    <h3>7.4 旧布局与新布局（重要，含旧版路径）</h3>
-    <p>面板会自动探测服务器布局，<strong>两套布局都能管理</strong>：</p>
-    <div class="table-wrap"><table><thead><tr><th>项目</th><th>新布局（新服务器部署后产生）</th><th>旧布局（现有生产服务器）</th></tr></thead><tbody><tr><td>主程序</td><td><code>/opt/dreambot/DreamBot</code></td><td><code>/opt/dreambot/dreambot</code></td></tr><tr><td>数据目录</td><td><code>/var/lib/dreambot/data/&lt;组&gt;/</code></td><td><code>/opt/dreambot/data/&lt;组&gt;/</code></td></tr><tr><td>解锁口令</td><td><code>/opt/dreambot/password</code></td><td><code>/etc/dreambot-secret/&lt;组&gt;/password</code></td></tr><tr><td>访问令牌</td><td><code>/var/lib/dreambot/.token</code></td><td><code>/opt/dreambot/data/&lt;第一组&gt;/.token</code></td></tr><tr><td>运行用户 / 端口</td><td><code>dreambot</code> / <code>127.0.0.1:8910</code></td><td><code>funbot</code> / <code>127.0.0.1:8911</code></td></tr><tr><td>报表位置</td><td><code>/var/lib/dreambot/</code>（xlsx、log）</td><td><code>/opt/dreambot/</code>（收益记录 xlsx、收益总表、全组结果.json、report.log、报表截图 png）</td></tr></tbody></table></div>
-    <div class="callout warn"><div class="callout-title">旧布局服务器怎么用、要不要升级</div><p class="cb">• <strong>现有旧布局服务器可以直接被面板管理</strong>：测试连接、查看状态、启动 / 停止 / 重启、打开服务器网页版、开始今日任务、全组归集、拉取结果、保存推送配置；无需重新部署。旧布局的报表脚本（cron 每 5 分钟运行 dream_daily_report.py）会继续运行，并读取写入的 <code>tg.env</code> / <code>debox.env</code>。</p><p class="cb">• 对旧布局点「同步账户组与密码」/执行部署会升级成新布局：面板会先提示，然后安装新布局（替换 <code>dreambot.service</code>）。<strong>旧布局数据不会被删除，但旧服务会停止，旧路径（<code>/etc/dreambot-secret</code>、<code>/opt/dreambot/data</code>、<code>/opt/dreambot/收益记录-*.xlsx</code>）之后不再被新服务使用</strong>，面板也改按新布局管理。升级前建议先备份 <code>/opt/dreambot/data</code> 与 <code>/etc/dreambot-secret</code>，并确认可以接受替换服务。旧布局原有的报表 cron（每 5 分钟运行 dream_daily_report.py）也需停用或迁移；新布局一键部署不会自动安装它。</p><p class="cb">• 如果服务器是旧版布局（例如数据在 <code>/opt/dreambot/data</code>、网页端口是 <code>8911</code>、口令在 <code>/etc/dreambot-secret/&lt;组&gt;/password</code>），日常操作以面板实际连接 / 状态为准，必要时用「打开服务器网页版」或 SSH 检查实际路径与端口。<strong>新布局是新服务器部署后产生的</strong>；本版本新部署的服务器实际使用 <code>/opt/dreambot/password</code> 与 <code>127.0.0.1:8910</code>。</p></div>
-    <h3>7.5 部署成功后先做这三步</h3>
-    <ol><li class="d0">看服务器卡片的状态徽标是否为「运行中」；可点「<strong>测试连接</strong>」「<strong>查看状态</strong>」确认 SSH、服务、布局、数据目录、每日任务记录与最近日志。</li><li class="d0">点「<strong>打开服务器网页版</strong>」，确认能在浏览器看到完整服务器端界面。</li><li class="d0"><strong>新服务器继续做第八节：在服务器网页版里重新部署新版合约并委托</strong>（不做这一步无法正常开打）；如需推送，再按第六节确认推送配置。</li></ol>
-    <h2 id="sec-8">八、首次部署后必做：重新部署新版合约并完成委托（新服务器）<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <div class="callout danger"><div class="callout-title">不重新部署新版合约就不能正常开打</div><p>面板一键部署会传程序 + 账户组 + 口令 + 服务，但<strong>本地账户组记录里的合约地址是旧版</strong>；<strong>从 v2.0.16 起，新版程序只信任新版合约</strong>，<strong>旧合约下不能直接委托</strong>。因此<strong>新服务器首次部署后</strong>，必须在服务器网页版里重新部署一份新版合约并重新委托账号。</p></div>
-    <p>操作步骤（在服务器网页版里做，和 PC 端「设置 / 开始」页操作一致）：</p>
-    <ol><li class="d0">在服务器卡片点「<strong>打开服务器网页版</strong>」，浏览器会打开带令牌的服务器端完整界面。</li><li class="d0">进入「<strong>设置</strong>」→「<strong>合约</strong>」，点「<strong>部署</strong>」重新部署一份新版合约并连接（也可点「一键创建合约（推荐）」；部署要花 Gas，星探绑定按页面提示选择，绑定后不可改）。</li><li class="d0">回到「<strong>开始</strong>」页点「<strong>一键开始</strong>」；或到「<strong>设置 → 账号设置</strong>」点「<strong>委托选中账号</strong>」/「<strong>委托全部账号</strong>」。</li><li class="d0">程序会把账号<strong>重新委托到新合约</strong>，并补齐名册、授权、绑定星探；之后即可正常打局。<strong>绑定与战绩在链上保留</strong>，不会因换程序 / 换服务器丢失。</li><li class="d0">确认方式：合约区已连接新合约地址；开始页/账号列表里「已委托」为「是」、名册不为空；或直接点「一键开始」后观察日志。</li></ol>
-    <div class="callout tip"><div class="callout-title">这些情况不需要重复做 / 重新同步时的注意点</div><p class="cb">• 如果服务器上已经有新版合约并已委托，可跳过本节；先打开服务器网页版确认「合约」已连接、「已委托」正常。</p><p class="cb">• 之后只修改推送、重新打开设置向导、拉取结果，不需要重新部署合约；链上绑定与战绩不会变。</p><p class="cb">• <strong>注意</strong>：本机账户组设置里可能仍记录旧合约地址。之后如果再次「同步账户组与密码」，上传的本地组设置可能把服务器上的合约配置覆盖回旧合约；若页面又提示旧合约 / 合约不兼容，按本节在服务器网页版重新部署一份新版合约并「一键开始 / 委托」即可（以链上实际状态为准）。只改推送无需同步，不会触发此问题。</p></div>
-    <h2 id="sec-9">九、主界面操作说明<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <h3>9.1 顶部与账户组列表</h3>
-    <ul><li class="d0"><strong>＋ 添加服务器</strong>：打开向导新增一台服务器。</li><li class="d0"><strong>重新打开设置向导</strong>：打开向导修改服务器、账户组、解锁密码、推送与开跑时间；改完可「开始部署到服务器」或「同步账户组与密码」。</li><li class="d0"><strong>刷新</strong>：重新读取本机配置与服务器状态。</li><li class="d0"><strong>保存推送配置</strong>：把当前已保存的 DeBox / Telegram 配置写入当前服务器（新布局需再点「重启服务」生效；详见 6.1）。</li><li class="d0"><strong>保存目录（留空=默认下载目录）</strong>：点「拉取结果」时使用；留空则保存到系统下载目录。</li><li class="d0"><strong>本地账户组列表</strong>：勾选要同步到服务器的组（自动保存；点「同步账户组与密码」时会优先预填这些勾选，未勾选时用上次部署组，可在向导第 3 区再调整）；「管理账户组（扫描 / 导入 / 新建）」进入向导第 3 区。</li></ul>
-    <h3>9.2 服务器卡片按钮</h3>
-    <div class="table-wrap"><table><thead><tr><th>按钮</th><th>作用与说明</th></tr></thead><tbody><tr><td>设为当前 / 编辑</td><td>多台服务器时把某台设为当前；「编辑」打开该服务器的设置向导</td></tr><tr><td>测试连接</td><td>检查 SSH、主机、systemd、<code>dreambot</code> 服务、布局、数据/报表目录、端口、程序文件与公钥是否已安装；不修改服务器</td></tr><tr><td>查看状态</td><td>显示服务状态、布局、数据/报表目录与端口、当日任务记录（daily.json）、账户组、最近报表与最近 12 行日志（已脱敏）</td></tr><tr><td>打开服务器网页版</td><td>建立 SSH 本地端口转发（隧道）到服务器 <code>127.0.0.1:8910</code>（新布局）或 <code>:8911</code>（旧布局），打开带 <code>?t=&lt;token&gt;</code> 的浏览器页面；<strong>隧道在 DreamBot 运行期间有效</strong></td></tr><tr><td>启动服务 / 停止 / 重启服务</td><td>对服务器上的 <code>dreambot.service</code> 执行 <code>systemctl start / stop / restart</code>；停止后当天定时任务不会自动跑；修改推送配置后可用「重启服务」使其生效</td></tr><tr><td>开始今日任务</td><td>触发服务器上的当日任务（先对账再打局）；当天已跑过或正在跑会跳过；请求会立即返回，进度看「查看状态」或日志</td></tr><tr><td>全组归集</td><td>触发全组收益归集（可能耗时较久）；需要能读到服务器上的解锁口令文件；进度看日志/状态</td></tr><tr><td>拉取结果</td><td>把服务器上的收益记录/报表/日志拉回本机；保存目录取顶部输入框，留空用默认下载目录；详见 11.2</td></tr><tr><td>同步账户组与密码</td><td>打开预填当前服务器与主视图当前勾选账户组的向导（主视图未勾选时用上次部署组）；确认账户组、重新输入并「确认并锁定」解锁密码后点「开始部署到服务器」，重新部署并替换组数据与口令（约 1–2 分钟）；收益 xlsx 保留。会带上本地组设置（含合约地址等），见第八节注意点</td></tr><tr><td>删除</td><td>只从本机列表删除该服务器记录，<strong>不会卸载服务器上的程序/服务/数据</strong>；删掉最后一台会回到设置向导</td></tr></tbody></table></div>
-    <div class="callout info"><div class="callout-title">只改推送？不必重新部署</div><p>改 DeBox / Telegram 凭证时，直接在向导第 5 区或主界面点「<strong>保存推送配置</strong>」即可写入服务器；新布局再点「<strong>重启服务</strong>」生效。只有要改账户组、解锁密码、每天开跑时间或程序本身时，才需要「同步账户组与密码」/重新部署。</p></div>
-    <h2 id="sec-10">十、每日自动运行与通知<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <ul><li class="d0"><strong>定时</strong>：默认每天 <strong>01:00（北京时间 UTC+8）</strong> 自动开跑；在向导第 6 区可修改。</li><li class="d0"><strong>启动补跑</strong>：服务启动时若已过当天定时且当天尚未完成（或上次失败），会补跑一次。</li><li class="d0"><strong>失败重试</strong>：当天失败后按 15 分钟间隔重试，最多 3 次。</li><li class="d0"><strong>当日去重</strong>：当天已跑过（running / done）时，重复触发会被跳过，避免重复入场。</li><li class="d0"><strong>多组模式</strong>：数据目录下有多个未暂停组时，一次跑完所有组；已暂停（只监控）的组跳过；限号名单按组生效。</li><li class="d0"><strong>通知</strong>：任务开始、完成、异常时，通过 <code>/opt/dreambot/dreambot.env</code>（或旧布局的 <code>tg.env</code> / <code>debox.env</code>）推送文字消息到 DeBox 和/或 Telegram。<strong>收益表本身不会自动推送</strong>；在服务器网页版查看，或用「拉取结果」拉回本机查看。</li><li class="d0"><strong>本机关机不影响</strong>：服务器照常运行；但服务器欠费、关机、断网、RPC 不可达或推送平台不可达时，相应任务/通知会失败（日志可见）。</li></ul>
-    <h2 id="sec-11">十一、打开服务器网页版（SSH 隧道）与拉取结果<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <h3>11.1 打开服务器网页版</h3>
-    <ol><li class="d0">点击服务器卡片上的「<strong>打开服务器网页版</strong>」。面板会通过 SSH 建立本地随机端口到服务器本机网页端口（新布局 <code>127.0.0.1:8910</code>，旧布局 <code>127.0.0.1:8911</code>）的端口转发，并自动用默认浏览器打开 <code>http://127.0.0.1:&lt;随机端口&gt;/?t=&lt;token&gt;</code>。</li><li class="d0">如果浏览器没有自动弹出，结果区会显示完整 URL，复制到浏览器打开即可；<strong>隧道只在 DreamBot 运行期间有效</strong>，关闭 DreamBot 后隧道断开。安全考虑，面板接口不再返回访问令牌，令牌只保存在服务器 <code>.token</code> 文件里。</li><li class="d0">服务器网页版是完整版界面，包含本地版的大部分功能（开始、设置、合约、委托、收益表等）；首次部署后的新版合约部署和委托就在里面完成（见第八节）。</li><li class="d0">手动方式（面板入口不可用时）：</li></ol>
-    <div class="codeblock"><div class="codebar">bash</div><pre><code># 新布局（端口 8910）
-ssh -L 8910:127.0.0.1:8910 root@服务器IP
-# 旧布局（端口 8911）
-ssh -L 8911:127.0.0.1:8911 root@服务器IP
-# 然后在本机浏览器打开带 ?t=token 的地址：
-# 新布局令牌：ssh root@服务器IP &quot;cat /var/lib/dreambot/.token&quot;
-# 旧布局令牌：ssh root@服务器IP &quot;cat /opt/dreambot/data/&lt;第一组&gt;/.token&quot;</code></pre></div>
-    <ol><li class="d0"><strong>安全</strong>：服务器网页版只监听服务器本机，设计上通过 SSH 隧道访问；<strong>不要</strong>把 8910 / 8911 开到公网，也不要在公共网络使用未加密的隧道；用完关闭 DreamBot 或断开 SSH。</li></ol>
-    <h3>11.2 拉取结果</h3>
-    <ol><li class="d0">在面板顶部「<strong>保存目录（留空=默认下载目录）</strong>」填入目标目录（留空用默认下载目录，通常为 <code>C:\Users\&lt;你&gt;\Downloads</code>）。</li><li class="d0">点击服务器卡片「<strong>拉取结果</strong>」。面板会将服务器上的报表/记录打包拉回，解压到 <code>&lt;目录&gt;/DreamBot-&lt;服务器IP&gt;-&lt;时间戳&gt;/</code>，并附加 <code>服务器日志.txt</code>（最近 300 行服务日志，已脱敏）。</li><li class="d0">拉取内容按布局：</li></ol>
-    <ul><li class="d1"><strong>新布局</strong>：报表目录（通常 <code>/var/lib/dreambot</code>）下最多 2 层的 <code>*.xlsx</code> 和 <code>*.log</code>；</li><li class="d1"><strong>旧布局</strong>：<code>/opt/dreambot/</code> 下的 <code>收益记录-*.xlsx</code>、<code>收益总表.xlsx</code>、<code>全组结果.json</code>、<code>report.log</code>，以及 <code>报表截图/*.png</code>。</li></ul>
-    <ol><li class="d0">完成后结果区显示「已拉取 N 个文件到：…」和文件列表；若还没有可拉取的文件，会提示目标目录与服务器报表目录（可能还没跑过）。</li><li class="d0">建议每天或每周拉取一次做归档备份；分享报表时注意遮挡钱包地址、余额等敏感信息。</li></ol>
-    <h2 id="sec-12">十二、安全与日常维护<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <ul><li class="d0"><strong>最小暴露面</strong>：只开 22（做域名/HTTPS 时再开 80/443）；不要公网开放 8910 / 8911；不用时关掉云控制台远程连接。</li><li class="d0"><strong>账号安全</strong>：阿里云账号 2FA；root 强密码或仅密钥登录；公共电脑不要勾选「记住服务器密码」；卸载/换电脑前清理本机配置中的密码与密钥。本机配置里的服务器密码与 Bot 凭证会加密保存，但换来路不明的配置文件仍可能被利用。为回填本机页面，面板接口仍会把已记住的服务器密码 / Bot 凭证回传给本机页面（仅本机 + 令牌保护）；请勿在公共电脑勾选记住密码或保存 Bot 凭证。</li><li class="d0"><strong>口令与密钥</strong>：<code>/opt/dreambot/password</code> 和 <code>/var/lib/dreambot/data/</code> 只留在服务器；不要把内容发到聊天/截图/仓库。定期拉取报表备份；换服务器或停用前，停止服务、从旧服务器 <code>~/.ssh/authorized_keys</code> 移除本机公钥，并转移资产。</li><li class="d0"><strong>Bot 凭证</strong>：App Key / Bot Token 泄露后，立即在 DeBox Bot 管理页重置或在 @BotFather 用 <code>/revoke</code> 重置，然后回面板更新并「保存推送配置」（新布局再「重启服务」）。</li><li class="d0"><strong>资金安全</strong>：服务器只放可承受损失的账户组；大资金组留在本机或冷钱包；避免同一账户组在本机和服务器同时运行。</li><li class="d0"><strong>升级</strong>：升级服务器端前先「拉取结果」备份；升级后确认服务状态、推送与合约/委托；具体升级方式以面板/版本说明为准。</li><li class="d0"><strong>旧布局</strong>：升级成新布局前先备份 <code>/opt/dreambot/data</code> 与 <code>/etc/dreambot-secret</code>；升级后旧路径不再使用。</li><li class="d0"><strong>合规</strong>：仅用于合法合规用途；域名备案、服务内容合规由使用者自行负责。</li></ul>
-    <h2 id="sec-13">十三、常见问题<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <div class="table-wrap"><table><thead><tr><th>现象</th><th>可能原因与处理</th></tr></thead><tbody><tr><td>测试连接失败</td><td>IP/端口/用户/密码错；云防火墙未放行 22；服务器禁用了 root 密码登录；本机网络问题。先用 SSH 客户端实测 <code>ssh root@IP</code></td></tr><tr><td>公钥登录验证失败</td><td>sshd 未启用公钥认证、<code>~/.ssh</code> 权限不对、用户不是 root；可手动把面板里的公钥加入 <code>~/.ssh/authorized_keys</code></td></tr><tr><td>部署提示需要 root / 没有 systemd</td><td>面板要求 root 用户与支持 systemd 的 Ubuntu/Debian 系统；换 root 或换镜像</td></tr><tr><td>下载/获取服务器版主程序失败</td><td>本机无法访问更新源（默认 <code>https://raterbot.site/dreambot</code>）或校验失败；检查本机网络后重试。高级用法：启动 DreamBot 前设置环境变量 <code>DREAMBOT_PANEL_LINUX_BIN</code> 指向本机已备好的 Linux 主程序，面板会优先使用它</td></tr><tr><td>「确认并锁定」失败</td><td>密码与本地不一致；或选中的多个组密码不同（当前版本要求同一密码）；改账户组后需重新锁定</td></tr><tr><td>提示组为空 / 不能部署</td><td>该组 <code>keys.json</code> 里没有账号；先在本地导入/重建组，或取消勾选空组</td></tr><tr><td>部署日志提示组未带 play-only.json</td><td>正常提示：没有限号名单会打该组全部账号；需要限号就在本地组目录放好 <code>play-only.json</code> 后重新同步</td></tr><tr><td>部署日志提示旧布局</td><td>服务器原本是旧布局；继续会升级为新布局并替换服务；建议先备份旧数据，确认可接受后再继续（见 7.4）</td></tr><tr><td>部署后服务未运行</td><td>看「查看状态」或 <code>journalctl -u dreambot -n 100 --no-pager</code>；常见为口令/数据问题、磁盘满；可点「启动服务」</td></tr><tr><td>部署后无法开打 / 提示旧合约</td><td>新服务器还没重新部署新版合约：打开服务器网页版 → 设置 → 合约 → 部署新版合约 → 一键开始 / 委托（见第八节）</td></tr><tr><td>收不到 DeBox 通知</td><td>Bot 不在群；Group ID 填错（应为 gid）；App Key 填成 App Secret/Webhook Key；超过分钟额度；服务器访问 <code>open.debox.pro</code> 失败</td></tr><tr><td>收不到 Telegram 通知</td><td>Token / Chat ID 错（群 ID 忘负号）；Bot 不在群；服务器无法访问 <code>api.telegram.org</code>；触发频率限制</td></tr><tr><td>改完推送不生效</td><td>新布局：点「保存推送配置」后还要点「重启服务」；旧布局：写入 <code>tg.env</code> / <code>debox.env</code> 后由报表脚本下次运行读取。不要只改本机后不保存</td></tr><tr><td>收不到收益表截图</td><td>内置推送只有运行通知；报表截图自动推群需额外配置报表脚本（当前一键部署未包含）；旧布局原有报表脚本则继续按原 cron 运行</td></tr><tr><td>每天 01:00 没跑</td><td>服务被停止；当天已跑过；时间/时区不对；任务在跑被跳过；看「查看状态」的当日记录与日志，必要时手动「开始今日任务」</td></tr><tr><td>打开服务器网页版失败</td><td>服务未运行读不到令牌；隧道/SSH 问题；DreamBot 被关闭。先「查看状态」，必要时重启服务或按 11.1 手动建隧道</td></tr><tr><td>拉取结果失败/没有文件</td><td>还没跑过或还没有 xlsx/报表；保存目录无权限或磁盘满；SSH 断开；旧布局看 <code>/opt/dreambot/</code>、新布局看 <code>/var/lib/dreambot/</code></td></tr><tr><td>服务器重启后不跑</td><td>检查 <code>systemctl is-enabled dreambot</code>、口令文件是否存在、服务日志；以实际部署为准</td></tr><tr><td>端口 8910 / 8911 打不开</td><td>正常：只监听服务器本机；请用「打开服务器网页版」的 SSH 隧道，不要开公网端口</td></tr><tr><td>旧布局要不要升级</td><td>现有旧布局服务器可直接用面板管理（状态/启动/停止/打开网页版/拉取结果/保存推送配置），不升级也能继续用；升级会换新布局并停旧服务，需先备份</td></tr></tbody></table></div>
-    <h2 id="sec-14">十四、原文链接与获取日期<a class="hup" href="#top">返回顶部 ↑</a></h2>
-    <p>以下为本文引用的外部来源与核对说明，抓取/核对日期均为 <strong>2026-12-16（Asia/Shanghai）</strong>。面板功能并非来自网页，而是依据 DreamBot v2.1.0 实际实现与界面整理（本机 <code>/server-panel.html</code> + <code>server-panel.js</code>，源码 <code>src/public/server-panel.html</code>、<code>src/public/server-panel.js</code>、<code>src/panel.go</code>、<code>src/panel_deploy.go</code>、<code>src/panel_layout.go</code>、<code>src/panel_secrets.go</code>、<code>src/notify.go</code>、<code>src/daily.go</code>），<strong>以你当前软件界面和部署日志为准</strong>；配套文档见同目录 <code>创建Bot教程.html</code>、<code>域名与代理教程.html</code>（App 内为 <code>/docs/bot.html</code>、<code>/docs/domain.html</code>）。完整链接清单与抓取说明见下载包 <code>原文链接.txt</code>。</p>
-    <ol class="sources"><li><span class="src-label">阿里云轻量应用服务器（产品页）</span><br><a class="src-url" href="https://www.aliyun.com/product/swas" target="_blank" rel="noopener noreferrer">https://www.aliyun.com/product/swas</a><span class="src-note">已抓取；面板第 1 区按钮打开此页面</span></li><li><span class="src-label">阿里云轻量应用服务器新手指引</span><br><a class="src-url" href="https://help.aliyun.com/zh/simple-application-server/getting-started/novice-guide-1" target="_blank" rel="noopener noreferrer">https://help.aliyun.com/zh/simple-application-server/getting-started/novice-guide-1</a><span class="src-note">已抓取；创建、远程连接、首次设置/重置密码等说明</span></li><li><span class="src-label">阿里云创建轻量应用服务器</span><br><a class="src-url" href="https://help.aliyun.com/zh/simple-application-server/user-guide/create-a-server" target="_blank" rel="noopener noreferrer">https://help.aliyun.com/zh/simple-application-server/user-guide/create-a-server</a><span class="src-note">官方文档，未单独抓取</span></li><li><span class="src-label">阿里云设置或重置服务器密码</span><br><a class="src-url" href="https://help.aliyun.com/zh/simple-application-server/user-guide/manage-the-password-of-a-server" target="_blank" rel="noopener noreferrer">https://help.aliyun.com/zh/simple-application-server/user-guide/manage-the-password-of-a-server</a><span class="src-note">官方文档，未单独抓取</span></li><li><span class="src-label">阿里云远程连接 Linux 服务器</span><br><a class="src-url" href="https://help.aliyun.com/zh/simple-application-server/user-guide/connect-to-linux-server-remotely" target="_blank" rel="noopener noreferrer">https://help.aliyun.com/zh/simple-application-server/user-guide/connect-to-linux-server-remotely</a><span class="src-note">官方文档，未单独抓取</span></li><li><span class="src-label">阿里云 ICP 备案</span><br><a class="src-url" href="https://beian.aliyun.com/" target="_blank" rel="noopener noreferrer">https://beian.aliyun.com/</a><span class="src-note">未抓取；大陆服务器 + 域名建站时以阿里云/管局要求为准</span></li><li><span class="src-label">DeBox 机器人开发总览（BotGuide）</span><br><a class="src-url" href="https://docs.debox.pro/APIs/BotGuide" target="_blank" rel="noopener noreferrer">https://docs.debox.pro/APIs/BotGuide</a><span class="src-note">已抓取；App Key 获取、Bot 加群、群 gid 等</span></li><li><span class="src-label">DeBox 开发者 OpenAPI（ApiOnePage）</span><br><a class="src-url" href="https://docs.debox.pro/ApiOnePage" target="_blank" rel="noopener noreferrer">https://docs.debox.pro/ApiOnePage</a><span class="src-note">已抓取；sendMessage 接口与限流</span></li><li><span class="src-label">DeBox 开发者 FAQ / 排障（APIQA）</span><br><a class="src-url" href="https://docs.debox.pro/APIQA" target="_blank" rel="noopener noreferrer">https://docs.debox.pro/APIQA</a><span class="src-note">已抓取；群 gid 获取方式（第 8 条）、鉴权说明</span></li><li><span class="src-label">Telegram Bot API</span><br><a class="src-url" href="https://core.telegram.org/bots/api" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/api</a><span class="src-note">抓取失败（连接超时）；Telegram 机器人创建与发送消息的官方接口文档</span></li><li><span class="src-label">Telegram BotFather 教程</span><br><a class="src-url" href="https://core.telegram.org/bots/tutorial" target="_blank" rel="noopener noreferrer">https://core.telegram.org/bots/tutorial</a><span class="src-note">抓取失败（连接超时）</span></li></ol>
-  </article>
-  <footer class="docfoot">
-    DreamBot v2.1.0 配套文档 · 整理日期 2026-12-16（Asia/Shanghai）· 原文链接与获取情况见文末<br>
-    文档内容以软件实际界面与官方页面为准 · <a href="#top">返回顶部 ↑</a>
-  </footer>
-</main>
-<a class="backtop" href="#top" aria-label="返回顶部">↑ 返回顶部</a>
+
+  <h2 id="s1">一、两个程序的区别（先看这个）</h2>
+  <div class="card">
+    <table class="table">
+      <tr><th>程序</th><th>作用</th><th>说明</th></tr>
+      <tr><td><code>DreamBot.exe</code></td><td>本地版机器人</td><td>保持原样，负责本地账户与本地打局；本次没有改它的界面。</td></tr>
+      <tr><td><code>DreamBot-ServerPanel.exe</code></td><td><b>服务器操作面板（独立程序）</b></td><td>负责：首次引导、把 DreamBot 服务器版部署到 Linux 服务器、管理服务器列表、查看状态/启停/每日任务/归集/拉取结果、在面板内直接打开服务器上的完整功能。</td></tr>
+      <tr><td>服务器上的 DreamBot</td><td>服务器版</td><td>由面板部署，运行的是完整版 DreamBot 界面（本地版的「开始 / 设置」及全部功能都有）。</td></tr>
+    </table>
+    <div class="info">两个程序互不依赖、可分别启动。把 <code>DreamBot-ServerPanel.exe</code> 和 <code>DreamBot.exe</code> 放在同一文件夹时，面板会自动读取该文件夹下 <code>data</code> 里的本地账户组；放到别处也可以用「指定路径读取 / 导入」或启动参数 <code>-data-root "D:\...\data"</code>。</div>
+  </div>
+
+  <h2 id="s2">二、准备服务器（阿里云轻量）</h2>
+  <div class="card">
+    <ol>
+      <li>在面板向导第 1 区点「<b>第一次使用？点这里创建你的第1台浏览器</b>」（按钮文案按需求原文保留，实际打开的是阿里云轻量应用服务器页面 <a href="https://www.aliyun.com/product/swas" target="_blank" rel="noopener">https://www.aliyun.com/product/swas</a>）。</li>
+      <li>推荐配置：<b>2 核 2G 或以上</b>、系统 <b>Ubuntu 22.04 / 24.04</b>（Debian 也可）、地域按需要选（国内地域绑定域名需 ICP 备案；怕备案选香港/新加坡/日本等）。</li>
+      <li>创建后在控制台「重置密码」设置好 <b>root 密码</b>；防火墙/安全组放行 <b>22</b>（SSH）；如果以后要域名访问再放行 80/443。</li>
+      <li>不需要预装任何东西；面板会通过 SSH 自动安装 DreamBot 服务和依赖（需要 systemd 与 root）。</li>
+    </ol>
+    <div class="tip">首台服务器建议先用<strong>小号/空组</strong>或测试组试一遍部署，确认能打开完整功能和拉取结果后，再挂正式账户组。</div>
+  </div>
+
+  <h2 id="s3">三、首次向导（6 个区）</h2>
+  <div class="card">
+    <h3>1 · 服务器</h3>
+    <ul>
+      <li>填服务器公网 IP（多台服务器时这里会变成下拉菜单；也可以点「添加服务器」）。</li>
+      <li>SSH 用户默认 <code>root</code>，端口默认 <code>22</code>。</li>
+      <li>填 root 密码；勾选「<b>记住服务器密码</b>」才会保存到本机（加密保存），不勾选只留在本次运行内存。</li>
+    </ul>
+    <h3>2 · 本机公钥</h3>
+    <ul><li>首次点击「<b>不知道怎么获取？点这里获取</b>」会自动生成一对 SSH 部署密钥并填入（面板保存位置：<code>%APPDATA%\DreamBotServerPanel\panel\id_ed25519</code>）；部署时自动安装到服务器，之后操作都用密钥。</li></ul>
+    <h3>3 · 账户组</h3>
+    <ul>
+      <li>默认列出面板探测到的本地 <code>data</code> 目录下的组，可勾选多个（也可以到主界面全选/快速单选）。</li>
+      <li><b>指定路径读取</b>：填组目录或 <code>keys.json</code> 路径 → 「读取路径（不复制）」只登记为该路径；「导入到本地组」会复制到本地 data 形成一个新组（同名组需勾选覆盖）。</li>
+      <li><b>新建组</b>：输入组名；如果同时填了路径，会导入 keys；不填路径则先建空组，之后再导入。</li>
+    </ul>
+    <h3>4 · 账户解锁密码</h3>
+    <ul>
+      <li>输入后默认掩码显示；右侧 👁 可查看核对。</li>
+      <li>点「<b>确认并锁定</b>」会逐个校验所选组能否用此密码解锁；全部通过后输入框锁定（「重填密码」可解除）。</li>
+      <li>密码只在内存使用、<b>不写本机</b>；部署时上传到服务器 <code>/opt/dreambot/password</code>（权限 0400、属主 dreambot），与账户组目录 <code>/var/lib/dreambot/data/&lt;组&gt;/</code> 分开，不会放在同一目录。</li>
+    </ul>
+    <h3>5 · 自动推送（可选）</h3>
+    <ul>
+      <li>DeBox 填 App Key + 群 Group ID；Telegram 填 Bot Token + Chat ID；只填一个也可以，都不填则不推送。</li>
+      <li>点「<b>第一次使用，点击这里开始创建bot</b>」打开本地教程；「域名 / 反代教程」打开域名教程。详细的 Bot 创建步骤见 <a href="bot.html">创建 Bot 教程</a>。</li>
+      <li>部署后也能改：主界面顶部或服务器卡片点「<b>保存推送配置</b>」，不用重新部署（新布局写 <code>/opt/dreambot/dreambot.env</code>，再点「重启服务」生效）。</li>
+    </ul>
+    <h3>6 · 每天自动开跑时间</h3>
+    <ul><li>按北京时间（UTC+8）每天触发（默认 01:00）；也可以随时在服务器卡片点「开始今日任务」手动触发。</li></ul>
+    <h3>开始部署</h3>
+    <ul>
+      <li>点「<b>开始部署到服务器</b>」：会自动下载最新 Linux 服务器版（校验 sha256）→ 上传 → 安装 systemd 服务 → 启动。首次约 1~3 分钟（取决于上传速度）。</li>
+      <li>日志里出现「部署完成，服务运行中」即成功，自动进入主界面。</li>
+      <li>也可以先点「完成（跳过推送，稍后部署）」：先保存设置进入列表，之后在服务器卡片点「同步账户组与密码」再部署。</li>
+    </ul>
+  </div>
+
+  <h2 id="s4">四、部署做了什么（服务器目录与口令位置）</h2>
+  <div class="card">
+    <table class="table">
+      <tr><th>内容</th><th>位置</th><th>权限/说明</th></tr>
+      <tr><td>主程序</td><td><code>/opt/dreambot/DreamBot</code></td><td>0755 root</td></tr>
+      <tr><td>账户组</td><td><code>/var/lib/dreambot/data/&lt;组名&gt;/keys.json</code>（含 settings、play-only 等附加文件）</td><td>0600 dreambot；目录 0700</td></tr>
+      <tr><td>解锁密码</td><td><code>/opt/dreambot/password</code></td><td>0400 dreambot；<b>与账户组目录分开</b></td></tr>
+      <tr><td>推送配置</td><td><code>/opt/dreambot/dreambot.env</code></td><td>0600 dreambot；DREAMBOT_DEBOX_KEY / DREAMBOT_DEBOX_GROUP / DREAMBOT_TG_TOKEN / DREAMBOT_TG_CHAT</td></tr>
+      <tr><td>访问令牌</td><td><code>/var/lib/dreambot/.token</code></td><td>服务启动时生成；面板打开完整功能时自动读取，不回显</td></tr>
+      <tr><td>systemd 服务</td><td><code>/etc/systemd/system/dreambot.service</code>（用户 dreambot）</td><td>开机自启；监听 <code>127.0.0.1:8910</code>（不直接对外）</td></tr>
+      <tr><td>收益表/记录</td><td><code>/var/lib/dreambot/</code> 下的 xlsx / 报表</td><td>「拉取结果」会收集 xlsx、log 和最近日志</td></tr>
+    </table>
+    <div class="tip">部署以当前勾选的账户组为准：会替换 <code>/var/lib/dreambot/data</code> 里的组目录（未勾选的旧组会被移除）；<code>/var/lib/dreambot</code> 下的收益表 xlsx 保留。</div>
+  </div>
+
+  <h2 id="s5">五、主界面与按钮说明</h2>
+  <div class="card">
+    <p>设置完成后不再显示向导；主界面显示 <b>服务器列表</b> 与 <b>本地账户组列表</b>。顶部有「添加服务器 / 重新打开设置向导」「刷新」「保存推送配置」「保存目录（拉取结果，留空=系统下载目录）」。每个服务器卡片有：</p>
+    <ul>
+      <li><b>测试连接</b>：检查 SSH、公钥、服务器上 DreamBot 的服务状态等信息。</li>
+      <li><b>查看状态 / 查看日志</b>：systemd 状态、最近日志、访问令牌（仅本机显示）。</li>
+      <li><b>完整功能（面板内打开）</b>：在面板下方用内嵌窗口直接加载该服务器的完整 DreamBot 界面（全部本地功能，即「开始 / 设置」等所有功能）。首次会建立 SSH 隧道，需要几秒。</li>
+      <li><b>用浏览器打开</b>：改用默认浏览器打开完整界面（适合嵌入窗口不好用或想多开）。</li>
+      <li><b>启动 / 停止 / 重启服务</b>、<b>开始今日任务</b>、<b>全组归集</b>：对应服务器上的 systemd 与 DreamBot 接口。</li>
+      <li><b>拉取结果</b>：默认保存到 <code>C:\Users\你\Downloads\DreamBot-&lt;服务器&gt;-&lt;时间&gt;\</code>，含 xlsx、log 和「服务器日志.txt」；可在顶部填自定义目录。</li>
+      <li><b>保存推送配置</b>：把当前 DeBox/Telegram 配置写入服务器（不重新部署）；写入后点「重启服务」生效。</li>
+      <li><b>同步账户组与密码</b>：重新部署并同步当前勾选的组与解锁密码（改了组或密码用这个）。</li>
+      <li><b>删除</b>：只从本机列表删除，不会卸载服务器上的程序。</li>
+    </ul>
+    <p>本地账户组列表显示：组名、账号数、主号、来源（本地/外部路径）、路径；勾选要同步到服务器的组（可多选或下拉快速单选，修改后自动保存）。</p>
+    <div class="info">未指定目录时拉取结果默认放到系统「下载」目录；想换固定目录，填顶部「保存目录」。</div>
+  </div>
+
+  <h2 id="s6">六、完整功能（全部本地功能）与首次重部署合约</h2>
+  <div class="card">
+    <p>点「完整功能（面板内打开）」或顶部「<b>服务器完整功能（全部本地功能）</b>」，面板会在下方内嵌加载服务器上的 DreamBot 网页版。它和本地版是同一套界面与功能：账户与设置、参赛设置、一键开始、批量运行、归集、限号、推送、每日任务等全部都有。</p>
+    <div class="tip"><b>新服务器第一次部署后必须重新部署一次新版合约：</b>DreamBot v2.0.16 起程序只信任新版合约，旧合约不能直接委托。请在「完整功能 → 设置 → 合约」里点「部署」重新部署一份新版合约，再回「开始」点「一键开始 / 委托」。绑定与战绩保存在链上，不受影响。</div>
+    <p>内嵌窗口使用 SSH 隧道，仅在本面板运行期间有效；关闭面板或切换到别的服务器后，重新点一次即可。若内嵌失败，可点「用浏览器打开」。</p>
+  </div>
+
+  <h2 id="s7">七、账户组、限号与同步</h2>
+  <div class="card">
+    <ul>
+      <li>本地组来自本地 DreamBot 的 <code>data</code> 目录（或你用 -data-root 指定的目录）。面板本身不修改本地 DreamBot 界面，只是读取这些组并在部署时上传。</li>
+      <li>组目录里的 <code>keys.json.settings.json</code>、<code>play-only.json</code> 等附加文件会随组一起上传；有 <code>play-only.json</code> 时服务器只打名单内的号。</li>
+      <li>改过组/密码/开跑时间后，到服务器卡片点「<b>同步账户组与密码</b>」重新部署（约 1~2 分钟）；只改推送用「保存推送配置」即可，无需重新部署。</li>
+      <li>勾选了「暂停参赛（只监控）」的组，部署日志会提示；要开打需在服务器完整界面的设置里取消暂停。</li>
+    </ul>
+  </div>
+
+  <h2 id="s8">八、推送与收益报表</h2>
+  <div class="card">
+    <ul>
+      <li>内置自动推送：DeBox 群、Telegram；内容为每日任务/操作的「开始 / 完成 / 异常」文字通知（配了哪个发哪个）。</li>
+      <li>收益表：在服务器完整界面查看，或用「拉取结果」拉回本机（xlsx + 日志）。</li>
+      <li><b>自动把收益表截图推群</b>不在本次一键部署范围内（需要额外配置报表脚本）；如需要可后续单独加。</li>
+      <li>推送凭证不要外传；泄露后到 DeBox/Telegram 重置，再回面板改并「保存推送配置」→「重启服务」。</li>
+    </ul>
+  </div>
+
+  <h2 id="s9">九、域名与 HTTPS（可选）</h2>
+  <div class="card">
+    <p>平时用面板的 SSH 隧道（完整功能/用浏览器打开）就够了，<b>不需要域名</b>。只有想在手机/外面通过 <code>https://你的域名</code> 访问服务器网页版，或接收 Webhook / 放报表图片时，才需要域名。</p>
+    <p>完整步骤（Namecheap 注册+加速器提示、A 记录、Nginx/Caddy 反代、HTTPS、Cloudflare、备案、<code>DREAMBOT_PUBLIC_HOSTS</code>）见 <a href="domain.html">域名与代理教程</a>。</p>
+  </div>
+
+  <h2 id="s10">十、旧版服务器布局（已有服务器）</h2>
+  <div class="card">
+    <ul>
+      <li>如果服务器上已有旧版布局（<code>/opt/dreambot/data</code>、<code>/etc/dreambot-secret</code>、端口 8911）：面板仍可查看状态、改推送、拉取结果；但「开始部署/同步账户组与密码」会安装新布局并替换 <code>dreambot.service</code>，旧服务会停止。</li>
+      <li>部署前会醒目标记并等待 5 秒；旧数据不会删除，但旧路径/旧计划任务不再被新服务使用。建议先备份或直接用一台新服务器。</li>
+    </ul>
+  </div>
+
+  <h2 id="s11">十一、常见问题、安全与备份</h2>
+  <div class="card">
+    <h3>部署失败怎么查</h3>
+    <ul>
+      <li>「SSH 连接失败」：检查 IP、root 密码、端口 22、云服务器防火墙/安全组。</li>
+      <li>「需要 root 用户」：用 root 登录；非 root 需自行配置免密 sudo（默认不支持）。</li>
+      <li>「没有 systemd」：需要 Ubuntu/Debian 等 systemd 系统。</li>
+      <li>「密码不正确/无法解锁」：回向导第 4 区重填密码并「确认并锁定」；密码错不会上传任何东西。</li>
+      <li>「服务没有正常启动」：把部署日志和「查看日志」输出发出来排查；常见为端口 8910 被占用（比如同机跑了别的服务）或服务器内存不足。</li>
+      <li>「完整功能打不开」：先点「测试连接/查看状态」；确认服务运行中；检查本机 SSH 密钥没被改动；重试或改用「用浏览器打开」。</li>
+    </ul>
+    <h3>安全建议</h3>
+    <ul>
+      <li>面板只监听本机，靠随机令牌 + 本机访问校验；不要把它暴露到公网。域名反代服务器网页版时请加 HTTPS + 限制来源。</li>
+      <li>服务器 SSH 建议用密钥登录；不在截图/群里泄露 App Key、Bot Token、root 密码、解锁密码、访问令牌。</li>
+      <li>勾选「记住服务器密码」= 本机加密保存（密钥与用户目录相关），不是硬件级保险箱；公共电脑不要勾选。</li>
+      <li>解锁密码不落盘、重启面板要重填；忘记无法找回（密钥库是加密的），请离线备份 <code>keys.json</code> 和收益表。</li>
+      <li>部署会替换服务器上的组目录；大改前建议先备份 <code>/var/lib/dreambot</code>。</li>
+    </ul>
+  </div>
+
+  <h2>原文链接</h2>
+  <div class="card">
+    <ul>
+      <li>阿里云轻量应用服务器：<a href="https://www.aliyun.com/product/swas" target="_blank" rel="noopener">https://www.aliyun.com/product/swas</a></li>
+      <li>DeBox 机器人开发指南（BotGuide）：<a href="https://docs.debox.pro/APIs/BotGuide" target="_blank" rel="noopener">https://docs.debox.pro/APIs/BotGuide</a></li>
+      <li>Telegram Bot 教程：<a href="https://core.telegram.org/bots/tutorial" target="_blank" rel="noopener">https://core.telegram.org/bots/tutorial</a></li>
+      <li>Namecheap：<a href="https://www.namecheap.com/" target="_blank" rel="noopener">https://www.namecheap.com/</a></li>
+      <li>更多抓取记录与说明见文档目录 <code>原文链接.txt</code>。</li>
+    </ul>
+  </div>
+
+  <footer>本文件随安装包附带，可直接离线打开；也可在面板里点「域名 / 反代教程」「第一次使用，点击这里开始创建bot」用默认浏览器查看对应教程。</footer>
+</div>
 </body>
 </html>

@@ -82,10 +82,11 @@
 </head>
 <body>
 <div class="head">
-  <h1>DREAMBOT 服务器版操作面板</h1>
+  <h1>DREAMBOT 服务器操作面板</h1>
   <span class="sub" id="verLine"></span>
   <span class="spacer"></span>
-  <a href="#" data-act="back-local" class="btn small">← 返回本地功能（开始 / 设置）</a>
+  <button type="button" class="small go" id="navPanel" data-act="view-panel">服务器操作面板</button>
+  <button type="button" class="small" id="navFull" data-act="view-full">服务器完整功能（全部本地功能）</button>
 </div>
 
 <div id="loading" class="muted">正在读取本机配置…</div>
@@ -93,8 +94,8 @@
 <!-- ============ 首次设置向导 ============ -->
 <div id="wizard" hidden>
   <div class="hint">
-    第一次使用？按下面顺序填好服务器和账户组，就可以一键把 DreamBot 部署到服务器（服务器上运行的是完整版界面，本地「开始 / 设置」里的功能它都有）。
-    信息默认保存在本机（服务器密码可选“记住”，其余下次打开自动读取）；<b>解锁密码只在内存使用、本机不保存</b>，确认可解锁后才随部署上传到服务器。完成后可在「服务器列表」里重新打开设置向导修改。
+    第一次使用？按下面顺序填好服务器和账户组，就可以一键把 DreamBot 部署到服务器（服务器上运行的是完整版界面，本地版的「开始 / 设置」以及全部功能都有）。
+    信息默认保存在本机（服务器密码可选“记住”，其余下次打开自动读取）；<b>解锁密码只在内存使用、本机不保存</b>，确认可解锁后才随部署上传到服务器。部署完成后，点右上角「服务器完整功能」可在本面板内直接打开服务器上的完整界面。
   </div>
 
   <section class="card">
@@ -275,6 +276,18 @@
   </section>
 </div>
 
+<div id="fullView" hidden>
+  <div class="row" style="margin-bottom:10px">
+    <b>服务器完整功能</b>
+    <span class="muted" id="fullHost"></span>
+    <span style="flex:1"></span>
+    <select id="fullServerSel" style="width:260px;max-width:42vw;display:none" aria-label="切换服务器"></select>
+    <button type="button" class="small" data-act="view-panel">← 返回服务器操作面板</button>
+    <button type="button" class="small" data-act="open-browser">用默认浏览器打开</button>
+  </div>
+  <div id="fullMsg" class="hint">部署完成后，可在这里直接使用服务器上的完整 DreamBot 界面（与本地版功能一致）；首次需要先建立 SSH 隧道。</div>
+  <iframe id="fullFrame" title="DreamBot 服务器完整功能" style="display:none;width:100%;height:calc(100vh - 150px);min-height:620px;border:0;background:#06080b;border-radius:8px"></iframe>
+</div>
 <div id="toast" class="toast"></div>
 
 <script src="server-panel.js"></script>

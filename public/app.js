@@ -667,14 +667,6 @@ function showTab(which) {
   localStorage.setItem("squad.tab", which);
   $("tab-play").hidden = which !== "play";
   $("tab-setup").hidden = which !== "setup";
-  if ($("tab-server")) $("tab-server").hidden = which !== "server";
-  if (which === "server") {
-    const f = $("serverFrame");
-    if (f && !f.dataset.loaded) {
-      f.dataset.loaded = "1";
-      f.src = "/server-panel.html?t=" + encodeURIComponent(TOKEN);
-    }
-  }
   if (which === "setup") { loadMentors(); ensureChampCounts().catch(() => {}); }
   document
     .querySelectorAll(".tab")
@@ -926,7 +918,7 @@ function render() {
   let blocked = "";
   if (locked) blocked = "密钥已锁定 → 去「设置」解锁";
   else if (directMode() || sequentialMode()) blocked = "";
-  else if (!V.contract) blocked = "还没有合约：直接点「一键开始」，会自动部署、授权、绑定星探并开打";
+  else if (!V.contract) blocked = "还没有合约：点「一键开始」会自动部署新合约并开打；也可以到设置页载入已部署的合约";
   else if (!V.masterReady) blocked = "主号还没授权：点「一键开始」会自动处理";
   else if (!selectable.length)
     blocked = "名册是空的：点「一键开始」会自动加入名册";
@@ -2725,16 +2717,11 @@ async function tick() {
 
 window.addEventListener("load", async () => {
   if (lockScreen) { lockScreen.hidden = false; }
-  const lpb = $("lockPanelBtn");
-  if (lpb) lpb.addEventListener("click", (e) => {
-    e.preventDefault();
-    location.href = "/server-panel.html?t=" + encodeURIComponent(TOKEN);
-  });
   wire();
   wireDerivation();
   showTab(tab);
   await tick();
-  if ((V?.locked || !V?.hasVault) && tab !== "server") showTab("setup");
+  if (V?.locked || !V?.hasVault) showTab("setup");
   async function poll() {
     if (!document.hidden) await tick();
     if (!document.hidden) refreshBindWarn();

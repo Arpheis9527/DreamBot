@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -195,7 +196,7 @@ func panelBuildPayloads(refs []PanelGroupRef, password string) ([]panelGroupPayl
 			return nil, fmt.Errorf("组「%s」里没有账号（keys.json 的 public 为空），不能部署", name)
 		}
 		// 密码必须在本地先确认能解锁该组，之后才允许上传
-		if err := NewKeystore(keysPath, 0).VerifyPassword(password); err != nil {
+		if err := panelVerifyVaultPassword(keysPath, password); err != nil {
 			return nil, fmt.Errorf("解锁密码无法解锁组「%s」，已停止部署（不会上传任何东西）", name)
 		}
 		raw, err := os.ReadFile(keysPath)
@@ -618,7 +619,7 @@ WantedBy=multi-user.target
 	return token, nil
 }
 
-func (s *Server) handlePanelDeploy(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelDeploy(w http.ResponseWriter, r *http.Request) {
 	var req panelDeployReq
 	if err := s.body(r, &req); err != nil {
 		s.fail(w, 400, err)
@@ -667,7 +668,7 @@ func (s *Server) handlePanelDeploy(w http.ResponseWriter, r *http.Request) {
 	}
 	logf := func(line string) {
 		send(map[string]any{"log": line})
-		s.st.Logf("", "[服务器面板] %s", line)
+		log.Printf("[服务器面板] %s", line)
 	}
 	logf("开始部署…")
 	_, err = panelDeploySteps(req, payloads, logf)
@@ -765,7 +766,7 @@ func (s *Server) handlePanelDeploy(w http.ResponseWriter, r *http.Request) {
 			extra = append(extra, g)
 		}
 	}
-	localRoot := strings.ToLower(filepath.Clean(dataRoot()))
+	localRoot := strings.ToLower(filepath.Clean(panelDataRoot()))
 	for _, g := range payloads {
 		clean := filepath.Clean(g.KeysPath)
 		if strings.HasPrefix(strings.ToLower(clean), localRoot+string(filepath.Separator)) {
@@ -794,9 +795,10 @@ type panelActionReq struct {
 	Action    string      `json:"action"`
 	TargetDir string      `json:"targetDir"`
 	Bot       *PanelBot   `json:"bot,omitempty"`
+	Embed     bool        `json:"embed,omitempty"`
 }
 
-func (s *Server) handlePanelAction(w http.ResponseWriter, r *http.Request) {
+func (s *panelApp) handlePanelAction(w http.ResponseWriter, r *http.Request) {
 	var b panelActionReq
 	if err := s.body(r, &b); err != nil {
 		s.fail(w, 400, err)
@@ -843,7 +845,7 @@ func (s *Server) handlePanelAction(w http.ResponseWriter, r *http.Request) {
 		}
 		s.writeJSON(w, 200, map[string]any{"ok": true, "out": out})
 	case "open":
-		url, err := panelOpenServerUI(b.Server, key)
+		url, err := panelOpenServerUI(b.Server, key, b.Embed)
 		if err != nil {
 			s.fail(w, 400, err)
 			return
@@ -857,7 +859,7 @@ func (s *Server) handlePanelAction(w http.ResponseWriter, r *http.Request) {
 // handlePanelPushConfig 把已保存的 PanelBot 写入服务器推送配置（不返回、不记录任何密钥值）。
 //   - 新布局：/opt/dreambot/dreambot.env（DREAMBOT_DEBOX_KEY/DREAMBOT_DEBOX_GROUP/DREAMBOT_TG_TOKEN/DREAMBOT_TG_CHAT）
 //   - 旧布局：/opt/dreambot/tg.env（TG_BOT_TOKEN/TG_CHAT_ID）与 /opt/dreambot/debox.env（DEBOX_APP_KEY/DEBOX_GROUP_ID），保留其它行
-func (s *Server) handlePanelPushConfig(w http.ResponseWriter, b panelActionReq) {
+func (s *panelApp) handlePanelPushConfig(w http.ResponseWriter, b panelActionReq) {
 	key := strings.TrimSpace(b.KeyPath)
 	if key == "" {
 		if kp, _, err := panelEnsureKey(); err == nil {
@@ -1179,7 +1181,7 @@ var panelTunnels = struct {
 	m  map[string]*panelTunnel
 }{m: map[string]*panelTunnel{}}
 
-func panelOpenServerUI(sv PanelServer, keyPath string) (string, error) {
+func panelOpenServerUI(sv PanelServer, keyPath string, embed bool) (string, error) {
 	host := panelCleanHost(sv.Host)
 	port := sv.Port
 	if port <= 0 {
@@ -1243,7 +1245,9 @@ func panelOpenServerUI(sv PanelServer, keyPath string) (string, error) {
 		}
 	}()
 	url := "http://" + ln.Addr().String() + "/?t=" + token
-	openBrowser(url)
+	if !embed {
+		openBrowser(url)
+	}
 	return url, nil
 }
 

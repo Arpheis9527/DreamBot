@@ -152,7 +152,7 @@ tbody tr:nth-child(even) td{background:#fafcfe}
 <header class="topbar">
   <div class="topbar-inner">
     <span class="brand">DreamBot<span class="ver">v2.1.0 · 教程文档</span></span>
-    <nav class="docnav" aria-label="文档导航"><a href="bot.html">创建 Bot 教程</a><a href="domain.html" class="on">域名与代理教程</a><a href="server-guide.html">服务器版上手指南</a><a href="#top" class="toplink">↑ 返回顶部</a></nav>
+    <nav class="docnav" aria-label="文档导航"><a href="创建Bot教程.html">创建 Bot 教程</a><a href="域名与代理教程.html" class="on">域名与代理教程</a><a href="服务器版上手指南.html">服务器版上手指南</a><a href="#top" class="toplink">↑ 返回顶部</a></nav>
   </div>
 </header>
 <main class="doc">
@@ -160,7 +160,7 @@ tbody tr:nth-child(even) td{background:#fafcfe}
     <div class="badge">DreamBot v2.1.0 · 教程 02</div>
     <h1>域名与代理教程</h1>
     <p class="subtitle">Namecheap 注册域名、A 记录解析，Nginx / Caddy 反向代理与 HTTPS，附 Cloudflare 可选加速</p>
-    <div class="chips"><span>适用版本：DreamBot v2.1.0（服务器版操作面板）</span><span>整理日期：2026-12-16</span><span>配套文档：《创建 Bot 教程》《服务器版上手指南》</span></div>
+    <div class="chips"><span>适用版本：DreamBot v2.1.1 + 独立服务器操作面板 v1.0.0</span><span>整理日期：2026-12-17</span><span>配套文档：《创建 Bot 教程》《服务器版上手指南》</span></div>
   </header>
   <nav class="toc" aria-label="本文目录">
     <div class="toc-title">本文目录</div>
@@ -175,7 +175,7 @@ tbody tr:nth-child(even) td{background:#fafcfe}
     <h3>1.2 Namecheap 购买步骤</h3>
     <ol><li class="d0">打开 <code>https://www.namecheap.com/</code>，在搜索框输入想要的域名（如 <code>yourname-report.com</code>），查看是否可注册。</li><li class="d0">加入购物车，确认首年价格、续费价格；不需要的附加服务（主机、邮箱等）可以去掉，WhoisGuard 隐私保护通常可免费开启。</li><li class="d0">注册/登录账号，填写 Registrant（注册人）信息，选择付款方式并结账。</li><li class="d0">付款成功后进入 <strong>Domain List</strong>，确认域名状态为 Active；Namecheap 默认提供 BasicDNS，可直接在 Namecheap 做解析（下文第二节）。</li></ol>
     <h3>1.3 备案提醒（中国大陆服务器）</h3>
-    <ul><li class="d0">如果服务器在<strong>中国大陆地域</strong>，域名解析到该 IP 并通过 80/443 提供网站/接口，通常需要完成 <strong>ICP 备案</strong>，否则可能被云厂商或运营商拦截；具体以阿里云和管局要求为准。</li><li class="d0">如果服务器在<strong>香港或海外地域</strong>，通常不需要 ICP 备案。</li><li class="d0">只是用「服务器」面板的「打开服务器网页版」（SSH 隧道）管理服务器，不需要域名，也不涉及备案。</li></ul>
+    <ul><li class="d0">如果服务器在<strong>中国大陆地域</strong>，域名解析到该 IP 并通过 80/443 提供网站/接口，通常需要完成 <strong>ICP 备案</strong>，否则可能被云厂商或运营商拦截；具体以阿里云和管局要求为准。</li><li class="d0">如果服务器在<strong>香港或海外地域</strong>，通常不需要 ICP 备案。</li><li class="d0">只是用 DreamBot 服务器操作面板的「完整功能（面板内打开）」或「用浏览器打开」（SSH 隧道）管理服务器，不需要域名，也不涉及备案。</li></ul>
     <h2 id="sec-2">二、把域名解析到服务器（A 记录）<a class="hup" href="#top">返回顶部 ↑</a></h2>
     <h3>2.1 先准备服务器 IP 与端口</h3>
     <ol><li class="d0">在阿里云轻量应用服务器控制台复制服务器的<strong>公网 IP</strong>。</li><li class="d0">到控制台的防火墙/安全组放行端口：只管理服务器时只需保留 <strong>22</strong>；要做域名访问/HTTPS，再放行 <strong>80</strong> 和 <strong>443</strong>。<strong>不要放行 8910</strong>——DreamBot 服务器网页版只监听服务器本机 127.0.0.1，设计上通过 SSH 隧道访问。</li><li class="d0">阿里云轻量：控制台 → 服务器 → <strong>安全 → 防火墙 → 添加规则</strong>，协议 TCP，端口 80、443，来源可按需限制。</li></ol>
@@ -220,7 +220,7 @@ sudo systemctl reload nginx</code></pre></div>
     index index.html;
     location / { try_files $uri $uri/ =404; }
 }</code></pre></div>
-    <div class="callout warn"><div class="callout-title">不要直接把 DreamBot 服务器网页版裸奔到公网</div><p>DreamBot 的服务器网页版默认只监听服务器本机，面板通过「打开服务器网页版」的 SSH 隧道访问它。<strong>不建议</strong>用域名把 8910（旧布局为 8911）直接反代到公网：那等于把带解锁能力的管理界面暴露出去（服务器上还有加密密钥库和口令文件）。如果确实需要公网访问，请至少加 Basic Auth、限制来源 IP、只开 443，并自行评估风险。域名反代更适合用于自建 Webhook 接收端、静态报表/下载站，或你自己的其他服务。</p></div>
+    <div class="callout warn"><div class="callout-title">不要直接把 DreamBot 服务器网页版裸奔到公网</div><p>DreamBot 的服务器网页版默认只监听服务器本机，独立服务器操作面板通过 SSH 隧道访问它（「完整功能（面板内打开）/ 用浏览器打开」）。<strong>不建议</strong>用域名把 8910 直接反代到公网：那等于把带解锁能力的管理界面暴露出去（服务器上还有加密密钥库和口令文件）。如果确实需要公网访问，请至少加 Basic Auth、限制来源 IP、只开 443，并自行评估风险。域名反代更适合用于自建 Webhook 接收端、静态报表/下载站，或你自己的其他服务。</p></div>
     <p>可选的 Basic Auth（保护反代入口）：</p>
     <div class="codeblock"><div class="codebar">bash</div><pre><code>sudo apt install -y apache2-utils
 sudo htpasswd -c /etc/nginx/.htpasswd youruser   # 按提示设置密码</code></pre></div>
@@ -258,10 +258,10 @@ files.example.com {
     <div class="callout warn"><div class="callout-title">使用 Cloudflare 的两个注意点</div><p class="cb">• <strong>Webhook 延迟/校验</strong>：DeBox 官方 Webhook 文档说明 HTTP 超时 5 秒且不重试。橙云代理可能增加延迟或触发人机校验；如果回调不稳定，先把回调域名设为灰云，或用独立子域名直连源站。</p><p class="cb">• <strong>国内访问</strong>：Cloudflare 控制台和代理节点在部分网络下可能不稳定；域名本身仍需在 Namecheap 等注册商注册。具体功能与限制以 Cloudflare 官网为准。</p></div>
     <h2 id="sec-6">六、Webhook、图片与域名：什么时候真的需要<a class="hup" href="#top">返回顶部 ↑</a></h2>
     <h3>6.1 不需要域名的场景</h3>
-    <ul><li class="d0">DreamBot 内置的 DeBox / Telegram 通知：服务器出网调用对方接口即可，<strong>不需要域名、Webhook、公网入站端口</strong>。</li><li class="d0">Telegram 发送图片：Bot API 的 <code>sendPhoto</code> 支持直接上传图片文件（multipart），不强制公网 URL。</li><li class="d0">使用「打开服务器网页版」：SSH 隧道直接映射到本机浏览器，不需要域名。</li></ul>
+    <ul><li class="d0">DreamBot 内置的 DeBox / Telegram 通知：服务器出网调用对方接口即可，<strong>不需要域名、Webhook、公网入站端口</strong>。</li><li class="d0">Telegram 发送图片：Bot API 的 <code>sendPhoto</code> 支持直接上传图片文件（multipart），不强制公网 URL。</li><li class="d0">使用面板的「完整功能（面板内打开）」或「用浏览器打开」：SSH 隧道直接映射到本机，不需要域名。</li></ul>
     <h3>6.2 需要域名的场景</h3>
-    <ul><li class="d0"><strong>DeBox Webhook 接收</strong>：BotMother 配置 <code>Webhook URL</code>（必须 HTTPS、公网、长期稳定）和 <code>Webhook Key</code>；DeBox 以 POST + JSON 回调，请求头 <code>X-API-KEY</code> 为 Webhook Key，服务端必须校验；HTTP 超时 5 秒、不跟随重定向、2xx 才算成功，失败不重试。你的域名 + 反代到接收服务就是为这个准备的。</li><li class="d0"><strong>Telegram Webhook 接收</strong>：<code>setWebhook</code> 需要 HTTPS 公网地址，可配 <code>secret_token</code>；纯主动推送不需要。</li><li class="d0"><strong>DeBox 图片消息</strong>：<code>parse_mode=image</code> 的 <code>content</code> 必须是公网可访问的图片 URL（<code>https://</code>）；若要把收益表截图自动推到 DeBox 群，需要把图片放到公网静态目录（Caddy <code>file_server</code> / Nginx <code>root</code>）、对象存储或图床，并配好域名。<strong>纯文字推送不需要。</strong></li><li class="d0"><strong>下载站 / 报表页</strong>：把报表、截图放到静态站点，把链接发到群里；用域名 + 静态目录即可。</li><li class="d0"><strong>服务器网页版 HTTPS 入口</strong>：可以反代 + Basic Auth，但更推荐 DreamBot 面板的「打开服务器网页版」SSH 隧道，避免把管理界面暴露到公网。</li></ul>
-    <div class="callout info"><div class="callout-title">与「报表脚本」的关系</div><p>当前 DreamBot v2.1.0 面板的一键部署只包含程序、账户组、systemd 服务、每日定时和文字通知推送，<strong>不包含自动把收益表截图推到群的报表脚本</strong>；如需该功能，需要额外配置报表脚本（旧布局服务器原有的报表脚本 / cron 会继续运行；新布局见《服务器版上手指南》说明）。若脚本采用 DeBox 图片模式，就会用到本教程的域名 + 静态站点。</p></div>
+    <ul><li class="d0"><strong>DeBox Webhook 接收</strong>：BotMother 配置 <code>Webhook URL</code>（必须 HTTPS、公网、长期稳定）和 <code>Webhook Key</code>；DeBox 以 POST + JSON 回调，请求头 <code>X-API-KEY</code> 为 Webhook Key，服务端必须校验；HTTP 超时 5 秒、不跟随重定向、2xx 才算成功，失败不重试。你的域名 + 反代到接收服务就是为这个准备的。</li><li class="d0"><strong>Telegram Webhook 接收</strong>：<code>setWebhook</code> 需要 HTTPS 公网地址，可配 <code>secret_token</code>；纯主动推送不需要。</li><li class="d0"><strong>DeBox 图片消息</strong>：<code>parse_mode=image</code> 的 <code>content</code> 必须是公网可访问的图片 URL（<code>https://</code>）；若要把收益表截图自动推到 DeBox 群，需要把图片放到公网静态目录（Caddy <code>file_server</code> / Nginx <code>root</code>）、对象存储或图床，并配好域名。<strong>纯文字推送不需要。</strong></li><li class="d0"><strong>下载站 / 报表页</strong>：把报表、截图放到静态站点，把链接发到群里；用域名 + 静态目录即可。</li><li class="d0"><strong>服务器网页版 HTTPS 入口</strong>：可以反代 + Basic Auth（并在服务器环境变量加 <code>DREAMBOT_PUBLIC_HOSTS=你的域名</code>），但更推荐面板的 SSH 隧道，避免把管理界面暴露到公网。</li></ul>
+    <div class="callout info"><div class="callout-title">与「报表脚本」的关系</div><p>独立服务器操作面板的一键部署只包含程序、账户组、systemd 服务、每日定时和文字通知推送，<strong>不包含自动把收益表截图推到群的报表脚本</strong>；如需该功能，需要另外配置报表脚本。若脚本采用 DeBox 图片模式，就会用到本教程的域名 + 静态站点。</p></div>
     <h2 id="sec-7">七、排错清单<a class="hup" href="#top">返回顶部 ↑</a></h2>
     <div class="table-wrap"><table><thead><tr><th>现象</th><th>排查方向</th></tr></thead><tbody><tr><td>域名解析不生效</td><td>A 记录 Host/Value 写错、旧 CNAME/Redirect 冲突、TTL 未过；用 <code>nslookup</code>/<code>dig</code> 换公共 DNS 验证</td></tr><tr><td>证书申请失败</td><td>80/443 未放行、DNS 未指向本机、大陆服务器未备案、域名拼错；看 <code>journalctl -u caddy -f</code> 或 <code>/var/log/letsencrypt/letsencrypt.log</code></td></tr><tr><td>网站 502 / 打不开</td><td>反代目标端口写错或服务未监听；<code>ss -tlnp</code>、<code>nginx -t</code>；看 Nginx/Caddy 日志</td></tr><tr><td>Webhook 收不到</td><td>URL 是否 HTTPS 公网；接收端是否校验了 <code>X-API-KEY</code>（DeBox 为 Webhook Key）；是否 5 秒内返回 2xx；是否被 Cloudflare 橙云延迟/校验；看接收端日志</td></tr><tr><td>国内访问慢/打不开</td><td>大陆服务器 80/443 需备案；海外服务器受跨境网络影响；可考虑香港/海外地域或 CDN（以合规为前提）</td></tr><tr><td>只想推送却被要求域名</td><td>内置文字推送不需要域名；DeBox 发图片才需要公网图片 URL；管理界面用 SSH 隧道即可</td></tr></tbody></table></div>
     <h2 id="sec-8">八、原文链接与获取日期<a class="hup" href="#top">返回顶部 ↑</a></h2>

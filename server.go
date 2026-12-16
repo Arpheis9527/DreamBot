@@ -85,16 +85,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/group/rename", s.guard(s.handleGroupRename, true))
 	mux.HandleFunc("/api/group/set-master", s.guard(s.handleSetMaster, true))
 	mux.HandleFunc("/api/vault/reload", s.guard(s.handleVaultReload, true))
-	// 服务器版操作面板
-	mux.HandleFunc("/api/server/state", s.guard(s.handlePanelState, false))
-	mux.HandleFunc("/api/server/save", s.guard(s.handlePanelSave, true))
-	mux.HandleFunc("/api/server/key", s.guard(s.handlePanelKey, false))
-	mux.HandleFunc("/api/server/group", s.guard(s.handlePanelGroup, true))
-	mux.HandleFunc("/api/server/verify", s.guard(s.handlePanelVerify, true))
-	mux.HandleFunc("/api/server/deploy", s.guard(s.handlePanelDeploy, true))
-	mux.HandleFunc("/api/server/action", s.guard(s.handlePanelAction, true))
-	mux.HandleFunc("/api/server/open-url", s.guard(s.handlePanelOpenURL, true))
-	mux.HandleFunc("/api/server/open-docs", s.guard(s.handlePanelOpenDocs, true))
 	mux.HandleFunc("/api/", http.NotFound)
 	mux.HandleFunc("/api/mandates/gather", s.guard(s.handleGatherMandates, true))
 	mux.HandleFunc("/api/mandates/claim", s.guard(s.handleClaimMandates, true))
@@ -149,9 +139,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/batch/harvest", s.guard(s.handleBatchHarvest, true))
 	mux.Handle("/", uiHandler())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// frame-ancestors 'self'：服务器版面板通过同源 iframe 嵌入（/server-panel.html），
-		// 只放宽到同源，仍禁止第三方站点嵌套本页面。其它 CSP 保持不变。
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'")
+		// frame-ancestors：只允许同源，以及本机独立的「DreamBot 服务器操作面板」通过 SSH 隧道
+		// 以 http://127.0.0.1:<port> / http://localhost:<port> 嵌入完整界面；禁止第三方站点嵌套。
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' http://127.0.0.1:* http://localhost:*; form-action 'self'")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")

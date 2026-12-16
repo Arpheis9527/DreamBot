@@ -121,6 +121,17 @@ func (s *Server) restoreConnection(ctx context.Context) {
 		err = s.saveConnection()
 	}
 	if err != nil {
+		// 记录里的合约可能已经过期/被新版取代（例如服务器端升级迁移过合约）：
+		// 自动找主号部署过、且受本版本信任的新合约接上，别一直卡在"未连接合约"。
+		if found, derr := s.discoverContract(ctx); derr == nil && found != (common.Address{}) && found != a {
+			if aerr := s.run.Attach(ctx, found); aerr == nil {
+				_ = s.saveConnection()
+				s.startContract = ""
+				s.st.Logf("ok", "原合约 %s 不可用，已自动接上主号部署过的合约 %s", short(a), short(found))
+				s.reconcilePending(ctx)
+				return
+			}
+		}
 		s.st.Logf("warn", "自动载入合约失败，可在设置中重新载入：%v", err)
 		return
 	}
