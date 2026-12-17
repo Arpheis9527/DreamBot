@@ -31,7 +31,7 @@ import (
 //go:embed all:ui
 var uiFS embed.FS
 
-const panelVersion = "1.0.1"
+const panelVersion = "1.0.2"
 const panelWindowTitle = "DreamBot 服务器操作面板"
 
 var panelDataRootOverride string
