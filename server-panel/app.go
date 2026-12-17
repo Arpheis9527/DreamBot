@@ -23,6 +23,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"time"
 )
@@ -30,12 +31,50 @@ import (
 //go:embed all:ui
 var uiFS embed.FS
 
-const panelVersion = "1.0.0"
+const panelVersion = "1.0.1"
+const panelWindowTitle = "DreamBot 服务器操作面板"
 
 var panelDataRootOverride string
+var panelLogPath string
+
+// panelInitLog 把日志同时写到控制台和 %APPDATA%\DreamBotServerPanel\panel.log，
+// 这样即使没有控制台（windowsgui）也能排查启动问题。
+func panelInitLog() func() {
+	dir := panelUserConfigRoot()
+	if dir == "" {
+		return func() {}
+	}
+	_ = os.MkdirAll(dir, 0700)
+	p := filepath.Join(dir, "panel.log")
+	panelLogPath = p
+	if st, err := os.Stat(p); err == nil && st.Size() > 2<<20 {
+		_ = os.Remove(p + ".1")
+		_ = os.Rename(p, p+".1")
+	}
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return func() {}
+	}
+	// 文件放前面：无控制台启动时 stderr 可能写入失败，不能因此丢掉日志文件。
+	log.SetOutput(io.MultiWriter(f, os.Stderr))
+	return func() { _ = f.Close() }
+}
+
+func panelWebviewDataDir() string {
+	return filepath.Join(panelUserConfigRoot(), "webview2")
+}
 
 func main() {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("PANIC: %v\n%s", r, debug.Stack())
+			panelMessageBox(panelWindowTitle, "DreamBot 服务器操作面板启动失败：\n"+fmt.Sprint(r)+"\n\n日志文件：\n"+panelLogPath)
+		}
+	}()
+	closeLog := panelInitLog()
+	defer closeLog()
 	log.SetFlags(log.Ltime)
+
 	addr := flag.String("addr", "127.0.0.1:8919", "本地界面监听地址")
 	browser := flag.Bool("browser", false, "用系统浏览器打开（不创建桌面窗口）")
 	noOpen := flag.Bool("no-open", false, "不打开界面（测试/调试用）")
@@ -49,17 +88,25 @@ func main() {
 	if strings.TrimSpace(*dataRoot) != "" {
 		panelDataRootOverride = filepath.Clean(*dataRoot)
 	}
+	// 已经有一个面板实例在跑：把它的窗口拉到前台，避免重复开进程/看起来像“双击没反应”。
+	if panelFocusExisting(panelWindowTitle) {
+		return
+	}
 
 	buf := make([]byte, 16)
 	if _, err := rand.Read(buf); err != nil {
-		log.Fatal(err)
+		log.Printf("生成令牌失败：%v", err)
+		panelMessageBox(panelWindowTitle, "启动失败：无法生成访问令牌。\n"+err.Error())
+		return
 	}
 	token := hex.EncodeToString(buf)
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
-			log.Fatal(err)
+			log.Printf("监听端口失败：%v", err)
+			panelMessageBox(panelWindowTitle, "启动失败：无法监听本地端口。\n"+err.Error()+"\n\n日志："+panelLogPath)
+			return
 		}
 	}
 	url := "http://" + ln.Addr().String() + "/?t=" + token
@@ -77,10 +124,15 @@ func main() {
 	log.Printf("    %s", url)
 
 	if !*noOpen && !*browser && desktopSupported() {
-		if err := runWindow(url, "DreamBot 服务器操作面板", filepath.Join(panelUserConfigRoot(), "webview2")); err == nil {
+		wvDir := panelWebviewDataDir()
+		_ = os.MkdirAll(wvDir, 0700)
+		if err := runWindow(url, panelWindowTitle, wvDir); err == nil {
 			return
 		} else {
-			log.Printf("  窗口启动失败（%v），改用浏览器", err)
+			log.Printf("  原生窗口启动失败（%v），改用默认浏览器", err)
+			openBrowser(url)
+			panelMessageBox(panelWindowTitle, "原生窗口启动失败，已尝试用默认浏览器打开。\n\n如果浏览器没有自动打开，请手动复制下面链接到浏览器：\n"+url+"\n\n日志文件：\n"+panelLogPath)
+			select {}
 		}
 	}
 	if !*noOpen {
@@ -207,27 +259,68 @@ func (s *panelApp) body(r *http.Request, out any) error {
 
 // ---------- 路径与公共小工具 ----------
 
+func panelDirWritable(dir string) bool {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return false
+	}
+	f, err := os.CreateTemp(dir, ".wtest-*")
+	if err != nil {
+		return false
+	}
+	name := f.Name()
+	_ = f.Close()
+	_ = os.Remove(name)
+	return true
+}
+
+// panelUserConfigRoot 选择本机配置/日志/WebView 缓存目录：
+//   1) 环境变量 DREAMBOT_PANEL_CONFIG_DIR（测试/高级用）
+//   2) 程序所在目录下的 DreamBotServerPanel（便携；和 DreamBot 一样默认放程序目录，不依赖 AppData 权限）
+//   3) 系统用户配置目录（%APPDATA%\DreamBotServerPanel 等，程序目录不可写时）
+//   4) 系统本地应用数据目录 / 临时目录兜底
 func panelUserConfigRoot() string {
+	if d := strings.TrimSpace(os.Getenv("DREAMBOT_PANEL_CONFIG_DIR")); d != "" {
+		return d
+	}
+	if exe, err := os.Executable(); err == nil {
+		cand := filepath.Join(filepath.Dir(exe), "DreamBotServerPanel")
+		if panelDirWritable(cand) {
+			return cand
+		}
+	}
 	home, _ := os.UserHomeDir()
+	var candidates []string
 	switch runtime.GOOS {
 	case "windows":
 		if d := strings.TrimSpace(os.Getenv("APPDATA")); d != "" {
-			return filepath.Join(d, "DreamBotServerPanel")
+			candidates = append(candidates, filepath.Join(d, "DreamBotServerPanel"))
 		}
 		if home != "" {
-			return filepath.Join(home, "AppData", "Roaming", "DreamBotServerPanel")
+			candidates = append(candidates, filepath.Join(home, "AppData", "Roaming", "DreamBotServerPanel"))
+		}
+		if d := strings.TrimSpace(os.Getenv("LOCALAPPDATA")); d != "" {
+			candidates = append(candidates, filepath.Join(d, "DreamBotServerPanel"))
 		}
 	case "darwin":
 		if home != "" {
-			return filepath.Join(home, "Library", "Application Support", "DreamBotServerPanel")
+			candidates = append(candidates, filepath.Join(home, "Library", "Application Support", "DreamBotServerPanel"))
 		}
 	default:
 		if d := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); d != "" {
-			return filepath.Join(d, "DreamBotServerPanel")
+			candidates = append(candidates, filepath.Join(d, "DreamBotServerPanel"))
 		}
 		if home != "" {
-			return filepath.Join(home, ".config", "DreamBotServerPanel")
+			candidates = append(candidates, filepath.Join(home, ".config", "DreamBotServerPanel"))
 		}
+	}
+	for _, c := range candidates {
+		if panelDirWritable(c) {
+			return c
+		}
+	}
+	tmp := filepath.Join(os.TempDir(), "DreamBotServerPanel")
+	if panelDirWritable(tmp) {
+		return tmp
 	}
 	return ""
 }

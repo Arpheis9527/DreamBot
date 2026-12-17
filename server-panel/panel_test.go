@@ -418,6 +418,7 @@ func TestPanelAPISmoke(t *testing.T) {
 	t.Setenv("APPDATA", tmp)
 	t.Setenv("XDG_CONFIG_HOME", tmp)
 	t.Setenv("HOME", tmp)
+	t.Setenv("DREAMBOT_PANEL_CONFIG_DIR", filepath.Join(tmp, "DreamBotServerPanel"))
 
 	s := newPanelApp("panel-smoke-token")
 	h := s.handler()
