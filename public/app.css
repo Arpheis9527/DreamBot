@@ -2358,8 +2358,10 @@ a{color:var(--accent);}
 
 /* 锁屏：官网光晕 + 卡片 + 品牌标 */
 #lockScreen{
-  background:
-    radial-gradient(circle at 50% 34%, rgba(89,74,160,.30) 0%, rgba(9,10,18,.96) 58%, #07080e 100%) !important;
+  /* 100% 不透明：锁屏时完全不透出后面的主界面 */
+  background-color:#090a12 !important;
+  background-image:radial-gradient(circle at 50% 34%, #1e1939 0%, #14122c 34%, #0c0d18 62%, #090a12 84%, #07080e 100%) !important;
+  opacity:1 !important;
 }
 #lockScreen::before{
   content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;
@@ -2371,7 +2373,7 @@ a{color:var(--accent);}
 .lock-card{
   width:min(92vw,400px) !important;padding:38px 32px 30px !important;
   border:1px solid rgba(223,225,255,.14) !important;border-radius:20px !important;
-  background:linear-gradient(180deg, rgba(23,26,38,.94), rgba(18,20,31,.98)) !important;
+  background:linear-gradient(180deg, #171a26, #12141f) !important;
   box-shadow:0 34px 100px rgba(0,0,0,.6), 0 0 0 1px rgba(167,139,250,.08) inset !important;
   position:relative;overflow:hidden;
 }
